@@ -413,9 +413,9 @@ function buildTrackWorld(T, renderer, lowDetail) {
   else group.add(new THREE.Mesh(track(ribbonGeo(T, -hw, hw, 0, 0, 0, 1, vRep)), mats.road));
   for (const s of [-1, 1]) {
     const sh = new THREE.Mesh(track(ribbonGeo(T, s < 0 ? (p => -p.wall) : (p => p.hw), s < 0 ? (p => -p.hw) : (p => p.wall), 0, 0, 0, 1, T.L / 3)), mats.shoulder); group.add(sh);
-    const wallM = new THREE.Mesh(track(ribbonGeo(T, p => s * p.wall, p => s * p.wall, -1.1, 1.05, 0, 1, 1)), mats.wall); group.add(wallM);
+    if (typeof RS === 'undefined') group.add(new THREE.Mesh(track(ribbonGeo(T, p => s * p.wall, p => s * p.wall, -1.1, 1.05, 0, 1, 1)), mats.wall)); // roadside.js pulls a real barrier along instead
     const rail = new THREE.Mesh(track(ribbonGeo(T, p => s * p.wall, p => s * p.wall, 1.05, 1.24, 0, 1, 1)), new THREE.MeshBasicMaterial({ color: s < 0 ? cL : cR, side: THREE.DoubleSide, toneMapped: false })); group.add(rail);
-    const low = new THREE.Mesh(track(ribbonGeo(T, p => s * (p.wall - 0.02), p => s * (p.wall - 0.02), 0.02, 0.12, 0, 1, 1)), rail.material); group.add(low);
+    const fl = typeof RS === 'undefined' ? 0.02 : 0.35, low = new THREE.Mesh(track(ribbonGeo(T, p => s * (p.wall - fl), p => s * (p.wall - fl), 0.02, 0.12, 0, 1, 1)), rail.material); group.add(low); // a glow line at the barrier's foot
   }
   if (elevated) group.add(new THREE.Mesh(track(ribbonGeo(T, -wl - 0.3, wl + 0.3, -1.1, -1.1, 0, 1, 1)), mats.wall));
 
@@ -466,7 +466,8 @@ function buildTrackWorld(T, renderer, lowDetail) {
   gate(0, true);
   const gates = Math.max(4, Math.round(T.L / 190)); for (let q = 1; q < gates; q++) gate(Math.round(q * T.n / gates), false);
 
-  // Lamps and the pools of light under them.
+  // Lamps and the pools of light under them; spots keeps each lamp head for the real lights (roadside.js).
+  const spots = [];
   for (let i = 6; i < T.n; i += 14) {
     if (under(i) || T.inTunnel(i) || T.inSplit(i) || T.inGap(i) || T.inGap(i + 3)) continue;
     const s = (i / 14 | 0) % 2 ? 1 : -1, p = T.pts[i], b = at(i, s * (wl + 0.5)), h = at(i, s * (wl - 2.4), 7.2), col = (i / 14 | 0) % 3 === 0 ? cA : (s < 0 ? cL : cR);
@@ -474,7 +475,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
     if (!jl && KIT) { kitPut('lamp', b.x, p.y, b.z, Math.atan2(-s * p.rx, -s * p.rz)); const hd = at(i, s * (wl + 0.5 - 2.95), 8.06); box(B.neon, hd.x, hd.y, hd.z, 0.36, 0.05, 0.9, p.th + Math.PI / 2, col); } // a Blender street lamp with a neon strip under its head
     else box(LB, b.x, b.y + 3.7, b.z, 0.28, 7.4, 0.28, p.th, stalk), box(LB, (b.x + h.x) / 2, h.y + 0.1, (b.z + h.z) / 2, 3.1, 0.2, 0.24, p.th, stalk);
     if (!jl && KIT) {} else if (jl) { box(B.neon, h.x, h.y - 0.45, h.z, 0.55, 0.75, 0.55, p.th, col); box(B.paint, h.x, h.y - 0.02, h.z, 0.7, 0.14, 0.7, p.th, stalk); } else box(B.neon, h.x, h.y - 0.12, h.z, 1.3, 0.16, 0.5, p.th, col);
-    flat(B.pool, at(i, s * (wl - 4.5)), p.tx, p.tz, 10, 7, col, p.y + 0.05);
+    flat(B.pool, at(i, s * (wl - 4.5)), p.tx, p.tz, 10, 7, col, p.y + 0.05); spots.push({ x: h.x, y: h.y - 0.4, z: h.z, c: col.clone().lerp(white, 0.5) });
   }
 
   // Pads and shock strips, painted on the road.
@@ -506,10 +507,11 @@ function buildTrackWorld(T, renderer, lowDetail) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return track(g);
   };
   const glowMat = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, toneMapped: false }), gL = glowMat(cL), gR = glowMat(cR), gA = glowMat(cA), TH = 7.4;
+  const tunM = typeof RS !== 'undefined' ? RS.tunnelMat({ rnd, aniso, kill }) : mats.wall; // glazed tiles
   T.tunnels.forEach(tn => {
     const a = tn[0], b = tn[1];
     for (const sd of [-1, 1]) {
-      group.add(new THREE.Mesh(stripGeo(a, b, sd * (wl + 0.06), sd * (wl + 0.06), 1.24, TH), mats.wall)); group.add(new THREE.Mesh(stripGeo(a, b, sd * (wl + 0.02), sd * (wl + 0.02), 2.3, 2.5), sd < 0 ? gL : gR));
+      group.add(new THREE.Mesh(stripGeo(a, b, sd * (wl + 0.06), sd * (wl + 0.06), 1.24, TH), tunM)); group.add(new THREE.Mesh(stripGeo(a, b, sd * (wl + 0.02), sd * (wl + 0.02), 2.3, 2.5), sd < 0 ? gL : gR));
       group.add(new THREE.Mesh(stripGeo(a, b, sd * hw * 0.55 - 0.3, sd * hw * 0.55 + 0.3, TH - 0.06, TH - 0.06), gA));
     }
     group.add(new THREE.Mesh(stripGeo(a, b, -wl - 0.06, wl + 0.06, TH, TH), mats.wall));
@@ -540,7 +542,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
 
   // ---- Kerbs on the bends, and arrow boards on the outside wall before each one ----
   const kerbA = new THREE.Color(0xd8dde8).multiplyScalar(0.5), kerbB = cA.clone().multiplyScalar(0.65);
-  for (let i = 0; i < T.n; i++) {
+  if (typeof RS === 'undefined') for (let i = 0; i < T.n; i++) {
     const kk = T.pts[i].k; if (Math.abs(kk) < 1 / 95 || T.inSplit(i) || T.inGap(i) || T.inGap(i + 1)) continue; const ins = kk > 0 ? -1 : 1, col = i % 2 ? kerbA : kerbB;
     for (const sd of Math.abs(kk) > 1 / 50 ? [ins, -ins] : [ins]) { const lo = sd > 0 ? hw - 1.0 : -hw, hi = sd > 0 ? hw : -hw + 1.0; B.paint.quad(at(i, lo, 0.04), at(i, hi, 0.04), at(i + 1, hi, 0.04), at(i + 1, lo, 0.04), col, [0, 0, 1, 0, 1, 1, 0, 1]); }
   }
@@ -1004,12 +1006,16 @@ function buildTrackWorld(T, renderer, lowDetail) {
     if (sb.count) { const sm = sb.build(new THREE.MeshBasicMaterial({ map: st, vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); sm.renderOrder = 2; kill.push(sm.geometry, st); group.add(sm); animPre.push(time => { st.offset.y = -(time * 0.3) % 1; }); }
   }
 
+  if (typeof RS !== 'undefined') { // map phases 4 and 5: barriers, raised kerbs, the asphalt's own marks, the trackside kit, shade and lamp light
+    const ctx = { T, th, rnd, rr, group, kill, track, under, at, flat, kitPut, B, V, hw, wl, JG, SKY, cA, cL, cR, aniso, lowDetail, stripGeo, spots, TH, kit: n => !!(KIT && typeof modelGeo === 'function' && modelGeo('kit:' + n)) };
+    RS.kerbs(ctx); RS.barriers(ctx); RS.surface(ctx); RS.trackside(ctx); animPre.push(RS.lights(ctx));
+  }
   if (KIT && (D === 'harbor' || D === 'acid' || D === 'datacore') && !th.clouds) for (let i = 2; i < T.n; i += 2) for (const sd of [-1, 1]) { // concrete barriers along the industrial streets, in runs
     if (T.inTunnel(i) || under(i) || T.inSplit(i) || ((i / 24 | 0) + (sd > 0 ? 1 : 0)) % 3) continue; const p = T.pts[i]; if (p.y - gy > 3) continue;
     const x = p.x + p.rx * sd * (p.wall + 0.75), z = p.z + p.rz * sd * (p.wall + 0.75); if (!free(x, z, 1.2)) continue; kitPut('jersey', x, p.y, z, p.th - Math.PI / 2);
   }
   if (KIT) {
-    const KM = { metal: [0xb4bac4, 0.45, 0.42], dark: [0x4a4e58, 0.4, 0.5], rust: [0x9a6a48, 0.25, 0.75], concrete: [0xa6a4a0, 0, 0.9], iron: [0x5a5e68, 0.55, 0.45], stripe: [0xf0b030, 0, 0.5], glass: [0x0a1018, 0.9, 0.05] }; // light enough to read at night; a little self-light stands in for the street's glow
+    const KM = { metal: [0xb4bac4, 0.45, 0.42], dark: [0x4a4e58, 0.4, 0.5], rust: [0x9a6a48, 0.25, 0.75], concrete: [0xa6a4a0, 0, 0.9], rubber: [0xe0e4ec, 0, 0.9], iron: [0x5a5e68, 0.55, 0.45], stripe: [0xf0b030, 0, 0.5], glass: [0x0a1018, 0.9, 0.05] }; // light enough to read at night; a little self-light stands in for the street's glow
     const kmat = {}, Mx = new THREE.Matrix4(), Qx = new THREE.Quaternion(), Ex = new THREE.Euler(), Vx = new THREE.Vector3(), Sx = new THREE.Vector3(1, 1, 1), wc = new THREE.Color(1, 1, 1);
     const natural = { bark: 1, leaf: 1, moss: 1, stone: 1, hide: 1, stem: 1, tooth: 1, canvas: 1 }; // the rainforest pieces carry their colour in their vertices
     const skyGlow = m => { if (D !== 'sky') return m; const k = tune.sky_kit_glow.toFixed(3); // Sky Land: the baked colour also glows a little, as moonlit stone

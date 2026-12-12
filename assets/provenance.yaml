@@ -480,3 +480,8 @@
   tool: "Blender 5.3, modelled by blender/build_sky.py (helpers in blender/kitlib.py)"
   date: 2026-12-06
   ships: false
+- path: assets/roadkit.js
+  origin: code
+  tool: "Blender 5.3, modelled by blender/build_road.py (helpers in blender/kitlib.py)"
+  date: 2026-12-12
+  ships: false

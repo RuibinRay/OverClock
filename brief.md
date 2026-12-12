@@ -29,6 +29,8 @@ After play: improve the car performance also when boosting most car collect coin
 
 After play: Start phase 3
 
+After play: improve now (chose: map phases 4 and 5 together)
+
 **Pitch:** An eight-kart item racer through a rain-soaked neon megacity, where drifting charges your battery and credits buy the kart you win the next cup with.
 
 **Genre:** kart racer (racing sheet, kart feel)
@@ -73,6 +75,9 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] A landmark on each city map, modelled from a picture by Higgsfield image-to-3D and fitted in Blender: a lantern gate tower, a moored freighter, a ringed spire, a quantum core, an acid reactor, a kneeling knight, a maglev train
 - [x] Sky Land: a road on rock hung over a sea of cloud, floating islands with trees, towns and waterfalls, airships, light hoops, an aurora; two gaps in the road where a missed jump drops you and you come back past the gap
 - [x] A Sky Land kit modelled in Blender (blender/build_sky.py): floating islands of layered sandstone under turf with roots hanging below, the road carried on the same rock, cottages with lit windows and coloured roofs, domed shrines with a glowing orb, windswept trees, lanterns on the rim, and airships with a ribbed envelope, gondola, fins and two turning propellers
+- [x] Track surfaces (map phase 4, roadside.js): barriers pulled along every road from a cross-section, cast concrete in town and dressed stone with moss in the forest and the sky; raised two-colour kerbs; cracks, patched asphalt, oil, manholes, drains, lane arrows and SLOW on the city roads, leaves and drifted dirt in the forest; rubber tyre marks through every bend; puddles that mirror the district; tunnels lined with tiles
+- [x] A trackside kit modelled in Blender (blender/build_road.py): tunnel ribs with lamp strips, jet fans hung in pairs, tyre walls faced with a belt on the outside of sharp bends, water-barrel crash cushions at island noses and tunnel mouths
+- [x] Light (map phase 5): six real lights moved each frame to the lamps nearest the camera, so cars brighten as they pass under; a shadow the shape of each car with darker spots under its tyres; baked shade at the foot of every wall, inside tunnels and under bridges
 - [x] A map-select screen: every map as a card with its outline, length and what is on it
 - [x] 42 cars in five rarities (normal, rare, epic, mystical, legendary), each its own silhouette and stats on a 1-10 scale banded by rarity; legendaries hand-tuned, speed 9-10 and the highest carry limits (a bike, a van, a monster truck, a bulldozer, a zeppelin, a rocket sled, a three-headed hydra among the new twenty; two legendaries, Nimbus and Obsidian, modelled from pictures by Higgsfield image-to-3D and fitted in Blender); 7 bot rivals with catch-up, drawn from all forty
 - [x] 40 drivers in the same five rarities, each with its own effect and painted portrait (credits +15%, acceleration +20%, trick boost, no slowdown in rivers and the like)
@@ -128,6 +133,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - map improvement phase 2: the rainforest kit and dinosaurs · in the slice
 - car performance improved; Shift boost fixed (the battery had broken), chips charge it · in the slice
 - map improvement phase 3: the Sky Land kit and airship · in the slice
+- map improvement phases 4 and 5: track surfaces and lighting · in the slice
 
 ## Keep
 -

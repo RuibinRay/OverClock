@@ -7,6 +7,11 @@
 'use strict';
 
 let _dotTex = null;
+let _rectTex = null;
+function softRect() { // a soft-edged rectangle: the shadow of a car's body on the road
+  if (!_rectTex) _rectTex = canvasTex(64, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.filter = 'blur(7px)'; g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(12, 12, w - 24, h - 24, 10) : g.rect(12, 12, w - 24, h - 24); g.fill(); g.filter = 'none'; }, { clamp: true });
+  return _rectTex;
+}
 function softDot() {
   if (!_dotTex) _dotTex = canvasTex(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,0.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }, { clamp: true });
   return _dotTex;
@@ -89,7 +94,7 @@ function makeKart(id, paintHex, accentHex, opts) {
   const C = (rt, rb, h, x, y, z, mat, rx, ry, rz, seg, parent) => add(new THREE.CylinderGeometry(rt, rb, h, seg || 14), mat, x, y, z, rx, ry, rz, parent);
   const P = (pts, width, mat, x) => { // a side profile [forward, up] pulled out to a width, edges eased
     const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]));
-    const d = Math.max(0.02, width - 0.1), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 3 }); // a rolled edge, like a pressed panel g.translate(0, 0, -d / 2); g.rotateY(-Math.PI / 2);
+    const d = Math.max(0.02, width - 0.1), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 3 }); g.translate(0, 0, -d / 2); g.rotateY(-Math.PI / 2); // a rolled edge, like a pressed panel
     return add(g, mat, x || 0, 0, 0);
   };
   const Plan = (pts, thick, mat, y) => { // a top-down outline [x, forward] given a thickness
@@ -522,7 +527,11 @@ function makeKart(id, paintHex, accentHex, opts) {
   // Flames at each exhaust, lit by throttle and boost.
   for (const e of exhaust) { const f = add(new THREE.ConeGeometry(0.13, 1, 8), m.flame, e[0], e[1], e[2] - 0.5, -Math.PI / 2); f.userData.z = e[2]; f.visible = false; flames.push(f); }
   // Under every car: a soft shadow, its neon underglow and the pool its headlights throw.
-  const shadow = add(new THREE.PlaneGeometry(3.0, 4.8), new THREE.MeshBasicMaterial({ map: softDot(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }), 0, 0.03, 0, -Math.PI / 2, 0, 0, tilt);
+  const bb = new THREE.Box3().setFromObject(body), bw = clamp(bb.max.x - bb.min.x, 1.6, 4.5), bd = clamp(bb.max.z - bb.min.z, 2.4, 7); // the car's own footprint
+  const shMat = new THREE.MeshBasicMaterial({ map: softRect(), color: 0x000000, transparent: true, opacity: tune.kart_shadow, depthWrite: false });
+  const shadow = add(new THREE.PlaneGeometry(bw * 1.12, bd * 1.08), shMat, (bb.min.x + bb.max.x) / 2, 0.03, (bb.min.z + bb.max.z) / 2, -Math.PI / 2, 0, 0, tilt);
+  const dotMat = new THREE.MeshBasicMaterial({ map: softDot(), color: 0x000000, transparent: true, opacity: tune.kart_shadow * 0.7, depthWrite: false }), dotG = new THREE.PlaneGeometry(0.75, 1.1);
+  for (const w of wheels) { const wp = w.pivot.position; if (wp.y < 1.3) { const d = add(dotG, dotMat, wp.x, 0.034, wp.z, -Math.PI / 2, 0, 0, tilt); d.renderOrder = 1; } } // darker where each tyre meets the road
   const glowMat = new THREE.MeshBasicMaterial({ map: softDot(), color: accentHex, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const under = add(new THREE.PlaneGeometry(3.6, 5.4), glowMat, 0, 0.05, 0, -Math.PI / 2, 0, 0, tilt); under.renderOrder = 2; shadow.renderOrder = 1;
   const beam = add(new THREE.PlaneGeometry(4.2, 7.5), new THREE.MeshBasicMaterial({ map: softDot(), color: 0xdfe8ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0.06, fz + 3.4, -Math.PI / 2, 0, 0, tilt); beam.renderOrder = 2;

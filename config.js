@@ -76,6 +76,20 @@ window.CONFIG = {
   slope_pull: { value: 5, min: 0, max: 15, step: 0.5 },             // m/s^2 per unit of slope
   near_miss_dist: { value: 3.1, min: 2, max: 6, step: 0.1 },        // m, a pass this close is a near miss
 
+  // ---- Road surfaces and light (map phases 4 and 5) ------------------------------------
+  kerb_height: { value: 0.12, min: 0, max: 0.4, step: 0.01 },        // metres the outer edge of a kerb stands above the road
+  road_decals: { value: 1, min: 0, max: 3, step: 0.1 },              // how many cracks, patches, oil stains and leaves mark the road
+  tyre_marks: { value: 1, min: 0, max: 3, step: 0.5 },               // sets of rubber lines through each bend (0: none)
+  puddles: { value: 1, min: 0, max: 3, step: 0.1 },                  // puddles on wet city roads and forest mud, about one per 30 m at 1
+  edge_shade: { value: 0.5, min: 0, max: 1, step: 0.05 },            // how dark the road gets at the foot of each wall
+  tunnel_shade: { value: 0.35, min: 0, max: 0.9, step: 0.05 },       // how much darker the road is inside a tunnel, between its lamps
+  bridge_shade: { value: 0.45, min: 0, max: 0.9, step: 0.05 },       // how much darker the road is under a bridge
+  bridge_shade_wall: { value: 0.6, min: 0.2, max: 1, step: 0.05 },   // how bright a barrier stays under a bridge
+  lamp_lights: { value: 6, min: 0, max: 12, step: 1 },               // real lights handed to the lamps nearest the camera (halved at low quality)
+  lamp_light_power: { value: 110, min: 0, max: 400, step: 5 },       // each lamp light's strength, candela
+  lamp_light_reach: { value: 22, min: 6, max: 60, step: 1 },         // metres a lamp's light reaches
+  kart_shadow: { value: 0.8, min: 0, max: 1, step: 0.05 },           // how dark the shadow under each car is
+
   // ---- Hits ------------------------------------------------------------------------------
   spin_time: { value: 1.1, min: 0.3, max: 4, step: 0.05 },         // s out of control after a hit
   slick_time: { value: 0.9, min: 0.2, max: 3, step: 0.05 },         // s sliding on coolant

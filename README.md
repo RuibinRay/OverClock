@@ -16,4 +16,4 @@ Open `index.html` in a browser (Chrome or Edge). There's nothing to install and 
 
 ## How it is made
 
-Plain JavaScript with three.js (`vendor/three.js`). Every tuning value is in `config.js`. Blender scripts in `blender/` model the city, rainforest and Sky Land kits, the dinosaurs and the car parts, and export them into `assets/*.js`. The painted art and two legendary cars come from Higgsfield. `assets/provenance.yaml` lists where each asset came from.
+Plain JavaScript with three.js (`vendor/three.js`). `roadside.js` lays the road surfaces (barriers, kerbs, cracks, puddles, tyre marks) and the lamp light. Every tuning value is in `config.js`. Blender scripts in `blender/` model the city, rainforest, Sky Land and trackside kits (tunnel ribs, jet fans, tyre walls, crash cushions), the dinosaurs and the car parts, and export them into `assets/*.js`. The painted art and two legendary cars come from Higgsfield. `assets/provenance.yaml` lists where each asset came from.
