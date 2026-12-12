@@ -31,6 +31,8 @@ After play: Start phase 3
 
 After play: improve now (chose: map phases 4 and 5 together)
 
+After play: next (chose: graphics settings and speed)
+
 **Pitch:** An eight-kart item racer through a rain-soaked neon megacity, where drifting charges your battery and credits buy the kart you win the next cup with.
 
 **Genre:** kart racer (racing sheet, kart feel)
@@ -78,6 +80,8 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] Track surfaces (map phase 4, roadside.js): barriers pulled along every road from a cross-section, cast concrete in town and dressed stone with moss in the forest and the sky; raised two-colour kerbs; cracks, patched asphalt, oil, manholes, drains, lane arrows and SLOW on the city roads, leaves and drifted dirt in the forest; rubber tyre marks through every bend; puddles that mirror the district; tunnels lined with tiles
 - [x] A trackside kit modelled in Blender (blender/build_road.py): tunnel ribs with lamp strips, jet fans hung in pairs, tyre walls faced with a belt on the outside of sharp bends, water-barrel crash cushions at island noses and tunnel mouths
 - [x] Light (map phase 5): six real lights moved each frame to the lamps nearest the camera, so cars brighten as they pass under; a shadow the shape of each car with darker spots under its tyres; baked shade at the foot of every wall, inside tunnels and under bridges
+- [x] A graphics screen under Options: AUTO, LOW, MEDIUM, HIGH and ULTRA presets, or each option on its own (resolution, glow, lamp lights, road detail, scenery, draw distance, rain and sparks), and an FPS counter; AUTO lowers the resolution in steps when a race runs below 50 frames a second, then the glow, and raises them again
+- [x] Faster drawing: each car's fixed parts, its wheels and its driver merged into one mesh per material; the scenery kit split into map squares that are skipped when out of view or too far for their size
 - [x] A map-select screen: every map as a card with its outline, length and what is on it
 - [x] 42 cars in five rarities (normal, rare, epic, mystical, legendary), each its own silhouette and stats on a 1-10 scale banded by rarity; legendaries hand-tuned, speed 9-10 and the highest carry limits (a bike, a van, a monster truck, a bulldozer, a zeppelin, a rocket sled, a three-headed hydra among the new twenty; two legendaries, Nimbus and Obsidian, modelled from pictures by Higgsfield image-to-3D and fitted in Blender); 7 bot rivals with catch-up, drawn from all forty
 - [x] 40 drivers in the same five rarities, each with its own effect and painted portrait (credits +15%, acceleration +20%, trick boost, no slowdown in rivers and the like)
@@ -134,6 +138,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - car performance improved; Shift boost fixed (the battery had broken), chips charge it · in the slice
 - map improvement phase 3: the Sky Land kit and airship · in the slice
 - map improvement phases 4 and 5: track surfaces and lighting · in the slice
+- graphics settings and speed: presets, options, AUTO resolution, fewer draw calls · in the slice
 
 ## Keep
 -

@@ -13,6 +13,12 @@ window.CONFIG = {
   stat_accel_base: { value: 0.82, min: 0.4, max: 1.4, step: 0.01 },  // acceleration factor before the car's accel stat (plus 0.05 a point)
   stat_speed_per: { value: 0.021, min: 0, max: 0.06, step: 0.001 },  // top-speed factor per point of speed stat (1 to 10)
   city_kit_density: { value: 1, min: 0, max: 2, step: 0.05 },        // how thickly the Blender city kit dresses facades, roofs and streets
+  auto_fps_low: { value: 50, min: 20, max: 120, step: 1 },           // AUTO graphics: below this many frames a second, the resolution steps down
+  auto_fps_high: { value: 57, min: 20, max: 144, step: 1 },          // ... and at this or above, steady for six seconds, it steps back up
+  auto_res_min: { value: 0.55, min: 0.3, max: 1, step: 0.05 },        // ... never below this share of the screen's pixels
+  kit_chunk: { value: 300, min: 40, max: 1000, step: 10 },           // metres a square of the map covers when the kit is split for the camera to skip
+  kit_view_per_metre: { value: 70, min: 10, max: 300, step: 5 },     // a kit piece is drawn out to this many times its own size away
+  kit_view_min: { value: 140, min: 40, max: 800, step: 10 },         // ... and never nearer than this, metres
   sky_kit_light: { value: 1.4, min: 1, max: 4, step: 0.1 },          // how much brighter the Sky Land rock, grass and timber are than their baked colour, against the night light
   sky_kit_glow: { value: 0.2, min: 0, max: 1, step: 0.02 },          // how much the Sky Land pieces glow in their own colour, so cliffs facing down out of the light still show their strata
   accel: { value: 15, min: 4, max: 40, step: 0.5 },                 // m/s^2 from a standstill

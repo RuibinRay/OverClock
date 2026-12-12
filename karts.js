@@ -50,6 +50,41 @@ function hyperTex(id) {
   return (_HTEX[id] = o);
 }
 function modelMesh(name, mirror, matFor) { const g = modelGeo(name, mirror); return g ? new THREE.Mesh(g, g.userData.mats.map(matFor)) : null; }
+// A car is built from dozens of small parts; drawn one by one they cost a draw call each. The parts
+// that never move are merged here into one mesh per material. Anything in skip, anything with
+// children, anything see-through or hidden, stays as it is.
+function bakeStatic(root, skip) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), buckets = new Map(), used = []; let units = 0;
+  for (const o of root.children) { // every part, and every material of a part modelled in Blender, is one unit
+    if (!o.isMesh || o.isInstancedMesh || skip.has(o) || o.children.length || !o.visible) continue;
+    const g = o.geometry, multi = Array.isArray(o.material), mats = multi ? o.material : [o.material];
+    if (mats.some(m => !m || m.transparent)) continue;
+    const ranges = multi ? g.groups.map(q => ({ start: q.start, count: q.count, m: mats[q.materialIndex] })) : [{ start: 0, count: g.index ? g.index.count : g.attributes.position.count, m: mats[0] }];
+    if (!ranges.length || ranges.some(r => !r.m)) continue;
+    used.push(o);
+    for (const r of ranges) { const key = r.m.uuid + (g.attributes.color ? ':c' : ''); if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push({ o, start: r.start, count: r.count, m: r.m }); units++; }
+  }
+  if (buckets.size >= units) return 0; // nothing would be saved
+  const M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const list of buckets.values()) {
+    const col = !!list[0].o.geometry.attributes.color, P = [], Nn = [], U = [], C = [];
+    for (const u of list) {
+      const geo = u.o.geometry, ix = geo.index, pa = geo.attributes.position, na = geo.attributes.normal, ua = geo.attributes.uv, ca = geo.attributes.color;
+      M.multiplyMatrices(inv, u.o.matrixWorld); N.getNormalMatrix(M); const flip = M.determinant() < 0;
+      for (let t = u.start; t < u.start + u.count; t += 3) for (const k of flip ? [0, 2, 1] : [0, 1, 2]) { // a mirrored part turns its triangles round
+        const i = ix ? ix.getX(t + k) : t + k; v.fromBufferAttribute(pa, i).applyMatrix4(M); P.push(v.x, v.y, v.z);
+        if (na) { v.fromBufferAttribute(na, i).applyMatrix3(N).normalize(); Nn.push(v.x, v.y, v.z); } else Nn.push(0, 1, 0);
+        U.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0); if (col) C.push(ca.getX(i), ca.getY(i), ca.getZ(i));
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.computeBoundingSphere(); root.add(new THREE.Mesh(g, list[0].m));
+  }
+  for (const o of used) { if (!(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose(); root.remove(o); }
+  return units - buckets.size;
+}
 // A box with rounded edges: a row of vertices sits a radius in from each edge and the edge rows are
 // pulled onto the rounding, so panels catch light along their edges the way pressed metal does.
 function roundBoxGeo(w, h, d) {
@@ -531,13 +566,18 @@ function makeKart(id, paintHex, accentHex, opts) {
   const shMat = new THREE.MeshBasicMaterial({ map: softRect(), color: 0x000000, transparent: true, opacity: tune.kart_shadow, depthWrite: false });
   const shadow = add(new THREE.PlaneGeometry(bw * 1.12, bd * 1.08), shMat, (bb.min.x + bb.max.x) / 2, 0.03, (bb.min.z + bb.max.z) / 2, -Math.PI / 2, 0, 0, tilt);
   const dotMat = new THREE.MeshBasicMaterial({ map: softDot(), color: 0x000000, transparent: true, opacity: tune.kart_shadow * 0.7, depthWrite: false }), dotG = new THREE.PlaneGeometry(0.75, 1.1);
-  for (const w of wheels) { const wp = w.pivot.position; if (wp.y < 1.3) { const d = add(dotG, dotMat, wp.x, 0.034, wp.z, -Math.PI / 2, 0, 0, tilt); d.renderOrder = 1; } } // darker where each tyre meets the road
+  const spots = wheels.map(w => w.pivot.position).filter(wp => wp.y < 1.3); // darker where each tyre meets the road, all four in one mesh
+  if (spots.length) { const P = [], U = [], I = []; spots.forEach((wp, q) => { for (const [a, b] of [[-0.375, -0.55], [0.375, -0.55], [0.375, 0.55], [-0.375, 0.55]]) { P.push(wp.x + a, 0.034, wp.z + b); U.push(a > 0 ? 1 : 0, b > 0 ? 0 : 1); } I.push(q * 4, q * 4 + 2, q * 4 + 1, q * 4, q * 4 + 3, q * 4 + 2); });
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); sg.setIndex(I); const d = new THREE.Mesh(sg, dotMat); d.renderOrder = 1; tilt.add(d); dotG.dispose(); }
   const glowMat = new THREE.MeshBasicMaterial({ map: softDot(), color: accentHex, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const under = add(new THREE.PlaneGeometry(3.6, 5.4), glowMat, 0, 0.05, 0, -Math.PI / 2, 0, 0, tilt); under.renderOrder = 2; shadow.renderOrder = 1;
   const beam = add(new THREE.PlaneGeometry(4.2, 7.5), new THREE.MeshBasicMaterial({ map: softDot(), color: 0xdfe8ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0.06, fz + 3.4, -Math.PI / 2, 0, 0, tilt); beam.renderOrder = 2;
   // The Firewall bubble and the Hardlight shell, hidden until used.
   const shield = add(new THREE.IcosahedronGeometry(2.4, 1), new THREE.MeshBasicMaterial({ color: 0x6ba8ff, wireframe: true, transparent: true, opacity: 0.55, toneMapped: false }), 0, 0.8, 0, 0, 0, 0, tilt); shield.visible = false;
   const aura = add(new THREE.SphereGeometry(2.3, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0.7, 0, 0, 0, 0, tilt); aura.visible = false; aura.scale.set(0.85, 0.6, 1.25);
+  bakeStatic(body, new Set([...flames, ...spin3.map(q => q.o), driver, steerWheel].filter(Boolean))); // the parts that never move become one mesh per material
+  for (const w of wheels) bakeStatic(w.spin, new Set()); // tyre, rim and disc turn together: one mesh per material each wheel
+  bakeStatic(driver, new Set([steerWheel].filter(Boolean))); // the driver leans as one
   return {
     group, tilt, body, driver, steer: steerWheel, wheels, spin3, flames, hover, exhaust, mats: m, glowMat, shield, aura, beam, rearZ: rz,
     dispose() { group.traverse(o => { if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(q => q.dispose && q.dispose()); }); },

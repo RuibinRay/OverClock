@@ -10,6 +10,8 @@ Open `index.html` in a browser (Chrome or Edge). There's nothing to install and 
 - PS5 DualSense: left stick steer, R2 accelerate, L2 brake, R1 or Cross drift, Circle boost, Square or L1 item
 - Phone: auto-accelerate, left thumb steers, buttons on the right
 
+If it runs slow, open Options › Graphics: AUTO lowers the resolution by itself, or pick LOW or MEDIUM. Turn on the FPS counter there to see the frame rate.
+
 ## What is in it
 
 11 maps in 5 cups (six city districts, three rainforest maps with dinosaurs, Sky Land, and the 5 km Zero Line Express), 42 cars, 40 drivers, 36 bolt-on parts, a shop with daily deals and rolls, and Nightmare duels for the legendary cars. See `brief.md` for the full design record.

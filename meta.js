@@ -13,7 +13,7 @@ function defaultSave() {
     karts: ['vector', 'wasp', 'brick'], heroes: ['jax'], parts: [], equip: {},
     frags: { kart: {}, hero: {}, part: {} }, pity: { kart: 0, hero: 0, part: 0 }, dry: { kart: 0, hero: 0, part: 0 }, rolls: 0,
     paints: [0, 1, 2], up: { engine: 0, thrust: 0, grip: 0, cell: 0 }, trophies: {}, bestLap: {}, bestRace: {}, ghosts: {}, duels: {}, code: false, daily: null,
-    opts: { music: 0.55, sfx: 0.8, gfx: 'high', rumble: true, touch: 'auto' },
+    opts: { music: 0.55, sfx: 0.8, g: { preset: 'auto', fps: false }, rumble: true, touch: 'auto' },
   };
 }
 let SAVE = defaultSave();
@@ -24,6 +24,8 @@ function loadSave() {
     if (s && (s.v === 1 || s.v === 2)) { // a save from the first build carries over: credits, wins, cars, upgrades
       const d = defaultSave(); SAVE = Object.assign(d, s); SAVE.v = 2;
       for (const k of ['up', 'opts', 'frags', 'pity', 'dry']) SAVE[k] = Object.assign(defaultSave()[k], s[k] || {});
+      if (s.opts && s.opts.gfx && !s.opts.g) SAVE.opts.g = { preset: s.opts.gfx === 'low' ? 'low' : 'auto', fps: false }; // the old HIGH or LOW
+      delete SAVE.opts.gfx;
       for (const k of ['kart', 'hero', 'part']) SAVE.frags[k] = SAVE.frags[k] || {};
       for (const kind in OWN) SAVE[OWN[kind]] = (SAVE[OWN[kind]] || []).filter(id => POOL[kind].some(q => q.id === id));
       if (SAVE.code) { SAVE.karts = KARTS.map(k => k.id); SAVE.heroes = HEROES.map(h => h.id); SAVE.parts = PARTS.map(p => p.id); } // the code owns everything, whatever is added later
@@ -36,7 +38,7 @@ function loadSave() {
 function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* private mode: play on without saving */ } }
 function applyOpts() {
   CONFIG.music_volume.value = SAVE.opts.music; CONFIG.sfx_volume.value = SAVE.opts.sfx; sndVolumes();
-  if (GFX.ok && GFX.quality !== SAVE.opts.gfx) { GFX.setQuality(SAVE.opts.gfx); GFX.trackIdx = -1; }
+  if (GFX.ok) GFX.applySettings(SAVE.opts.g);
 }
 
 // ---- What is owned and open ------------------------------------------------------------------

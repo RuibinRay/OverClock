@@ -140,6 +140,7 @@ const scenes = {
   setup: { update(dt) { SCREENS.setup.update(dt); }, draw() { SCREENS.setup.draw(); } },
   garage: { update(dt) { SCREENS.garage.update(dt); }, draw() { SCREENS.garage.draw(); } },
   options: { update(dt) { SCREENS.options.update(dt); }, draw() { SCREENS.options.draw(); } },
+  graphics: { update(dt) { SCREENS.graphics.update(dt); }, draw() { SCREENS.graphics.draw(); } },
   shop: { update(dt) { SCREENS.shop.update(dt); }, draw() { SCREENS.shop.draw(); } },
   nightmare: { update(dt) { SCREENS.nightmare.update(dt); }, draw() { SCREENS.nightmare.draw(); } },
   play: { update(dt) { SCREENS.play.update(dt); }, draw() { SCREENS.play.draw(); } },
@@ -167,10 +168,15 @@ function drawFrame() {
   if (!GFX.ok) clear('#06070f');
   scenes[scene].draw();
   if (!GFX.ok) text('This game needs WebGL, which this browser has switched off.', W / 2, H - 60, 22, '#ffc2cc');
+  if (GS.fps) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W / 2 - 62, 4, 124, 26); text(Math.round(fpsShown) + ' FPS' + (GS.auto ? '  ' + Math.round(GS.res * GS.dyn * 100) + '%' : ''), W / 2, 17, 16, fpsShown < 45 ? '#ff8f8f' : '#9fffc0'); }
   if (innerHeight > innerWidth * 1.15) { ctx.fillStyle = 'rgba(3,4,12,0.9)'; ctx.fillRect(0, 0, W, H); text('TURN YOUR PHONE SIDEWAYS TO RACE', W / 2, H / 2, 44, '#eaf2ff'); }
   audioFrame();
 }
-function frame() { tick(); requestAnimationFrame(frame); }
+let frameAt = 0, fpsShown = 60;
+function frame(ts) { // ts: the browser's frame clock, for AUTO graphics and the FPS counter
+  if (frameAt && ts) { const ms = ts - frameAt; fpsShown += (1000 / Math.max(1, ms) - fpsShown) * 0.05; GFX.autoTick(ms, scene === 'play' && R && R.phase === 'race'); }
+  frameAt = ts || 0; tick(); requestAnimationFrame(frame);
+}
 // A headless browser on a time budget runs timers but almost no animation frames: a timer
 // ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }

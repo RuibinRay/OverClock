@@ -407,10 +407,35 @@ function optionItems() {
   return [backItem(toMenu),
     { x, y: 130, w, h: 58, label: 'MUSIC', value: pct(o.music), left: () => step('music', -0.1), right: () => step('music', 0.1) },
     { x, y: 198, w, h: 58, label: 'SOUND', value: pct(o.sfx), left: () => step('sfx', -0.1), right: () => step('sfx', 0.1) },
-    { x, y: 266, w, h: 58, label: 'GRAPHICS', value: o.gfx === 'high' ? 'HIGH: BLOOM AND RAIN' : 'LOW: FASTER', size: 20, left: () => flip('gfx', ['high', 'low'], -1), right: () => flip('gfx', ['high', 'low'], 1) },
+    { x, y: 266, w, h: 58, label: 'GRAPHICS', value: gfxSummary(), size: 20, ok: () => { sfx('ok'); UI.focus.graphics = 1; scene = 'graphics'; } },
     { x, y: 334, w, h: 58, label: 'RUMBLE', value: o.rumble ? 'ON' : 'OFF', left: () => { o.rumble = !o.rumble; storeSave(); }, right: () => { o.rumble = !o.rumble; storeSave(); if (o.rumble) rumble(0.6, 200); } },
     { x, y: 402, w, h: 58, label: 'TOUCH PADS', value: o.touch.toUpperCase(), left: () => flip('touch', ['auto', 'on', 'off'], -1), right: () => flip('touch', ['auto', 'on', 'off'], 1) },
     { x, y: 484, w, h: 58, label: UI.erase ? 'PRESS AGAIN TO ERASE EVERYTHING' : 'ERASE PROGRESS', center: true, size: 20, locked: true, ok: () => { if (UI.erase) { const keep = SAVE.opts; SAVE = defaultSave(); SAVE.opts = keep; storeSave(); UI.erase = false; sfx('back'); toast('PROGRESS ERASED'); } else { UI.erase = true; sfx('deny'); } } }];
+}
+
+// The graphics screen: a preset, or each option on its own (which makes the set CUSTOM).
+const GFX_PRESET_ORDER = ['auto', 'low', 'medium', 'high', 'ultra', 'custom'];
+const GFX_OPT = { // each option's steps, and how a step reads
+  res: { steps: [0.5, 0.6, 0.67, 0.75, 0.85, 1], show: v => Math.round(v * 100) + '%' },
+  bloom: { steps: [false, true], show: v => v ? 'ON' : 'OFF' },
+  lamps: { steps: [0, 0.5, 1, 1.67], show: v => v ? Math.round(tune.lamp_lights * v) + ' LIGHTS' : 'OFF' },
+  road: { steps: [0.4, 0.7, 1, 1.5], show: v => ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'][[0.4, 0.7, 1, 1.5].indexOf(v)] || 'HIGH' },
+  scenery: { steps: [0.5, 0.8, 1, 1.25], show: v => ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'][[0.5, 0.8, 1, 1.25].indexOf(v)] || 'HIGH' },
+  dist: { steps: [0.6, 0.8, 1, 1.5], show: v => ['NEAR', 'MEDIUM', 'FAR', 'FARTHEST'][[0.6, 0.8, 1, 1.5].indexOf(v)] || 'FAR' },
+  rain: { steps: [false, true], show: v => v ? 'ON' : 'OFF' },
+};
+function gfxSummary() { const g = SAVE.opts.g; return g.preset === 'auto' ? 'AUTO (NOW ' + Math.round(GS.res * GS.dyn * 100) + '%)' : g.preset.toUpperCase(); }
+function gfxSet(g) { SAVE.opts.g = g; storeSave(); applyOpts(); }
+function graphicsItems() {
+  const g = SAVE.opts.g, v = gfxValues(g), x = W / 2 - 320, w = 640, h = 48, y0 = 104, dy = 54;
+  const preset = d => { const i = GFX_PRESET_ORDER.indexOf(g.preset), list = GFX_PRESET_ORDER.filter(p => p !== 'custom' || g.preset === 'custom'); const j = (list.indexOf(GFX_PRESET_ORDER[i]) + d + list.length) % list.length; gfxSet({ preset: list[j], fps: g.fps }); };
+  const opt = (k, d) => { const st = GFX_OPT[k].steps, i = Math.max(0, st.indexOf(v[k])), n = Object.assign({ preset: 'custom', fps: g.fps }, v); n[k] = st[(i + d + st.length) % st.length]; gfxSet(n); };
+  const row = (k, label, i, note) => ({ x, y: y0 + dy * i, w, h, label, value: GFX_OPT[k].show(v[k]) + (note ? '  ' + note : ''), size: 20, left: () => opt(k, -1), right: () => opt(k, 1) });
+  return [backItem(() => { UI.focus.options = 3; scene = 'options'; }),
+    { x, y: y0, w, h, label: 'PRESET', value: g.preset === 'auto' ? 'AUTO: KEEPS IT SMOOTH' : g.preset.toUpperCase(), size: 20, left: () => preset(-1), right: () => preset(1) },
+    row('res', 'RESOLUTION', 1, g.preset === 'auto' ? '(NOW ' + Math.round(v.res * GS.dyn * 100) + '%)' : null), row('bloom', 'GLOW (BLOOM)', 2), row('lamps', 'LAMP LIGHTS', 3), row('road', 'ROAD DETAIL', 4),
+    row('scenery', 'SCENERY', 5), row('dist', 'DRAW DISTANCE', 6), row('rain', 'RAIN AND SPARKS', 7),
+    { x, y: y0 + dy * 8, w, h, label: 'FPS COUNTER', value: g.fps ? 'ON' : 'OFF', size: 20, left: () => gfxSet(Object.assign({}, g, { fps: !g.fps })), right: () => gfxSet(Object.assign({}, g, { fps: !g.fps })) }];
 }
 
 // The shop: daily deals bought outright, and the three lotteries.
@@ -649,6 +674,10 @@ const SCREENS = {
       label('ONE-ON-ONE. FINISH FIRST TO TAKE THE CAR.', 440, 52, 15, COL.dim, 'left', '700');
       hintLine(); drawToast();
     },
+  },
+  graphics: {
+    update() { menuUpdate('graphics', graphicsItems(), () => { UI.focus.options = 3; scene = 'options'; }); },
+    draw() { const so = showOpts(); GFX.drawShow(so.kart, so.paint, UI.t, 0, so.opts); dim(0.66); heading('GRAPHICS'); menuDraw('graphics', graphicsItems()); label(GS.preset === 'auto' ? 'AUTO LOWERS THE RESOLUTION WHEN A RACE RUNS SLOW, AND RAISES IT AGAIN' : 'SCENERY, ROAD DETAIL, LAMPS, DISTANCE AND RAIN TAKE EFFECT ON THE NEXT MAP', W / 2, 600, 16, COL.dim, 'center', '600'); hintLine(); },
   },
   options: {
     update() { menuUpdate('options', optionItems(), toMenu); },

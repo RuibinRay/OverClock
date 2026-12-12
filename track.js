@@ -434,7 +434,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
   };
   // The city kit (assets/citykit.js, modelled in Blender): pieces collected here as placements and
   // drawn at the end as instances, one draw per piece and material.
-  const KIT = typeof window !== 'undefined' && window.MODELS && window.MODELS['kit:ac'] ? {} : null, KD = tune.city_kit_density * (lowDetail ? 0.5 : 1);
+  const KIT = typeof window !== 'undefined' && window.MODELS && window.MODELS['kit:ac'] ? {} : null, KD = tune.city_kit_density * (typeof GS !== 'undefined' && !CHEAP ? GS.scenery : lowDetail ? 0.5 : 1);
   const kitPut = (name, x, y, z, ry, tint, glow, sc) => { if (!KIT) return false; (KIT[name] || (KIT[name] = [])).push({ x, y, z, ry, tint: tint || null, glow: glow || null, s: sc || 1 }); return true; };
   const JK = !!(KIT && typeof modelGeo === 'function' && modelGeo('kit:jtree')); // the rainforest kit from Blender is loaded
   const clear = (x, z, r) => { for (let i = 0; i < T.n; i += 2) { const p = T.pts[i]; if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.wall + r) ** 2) return false; } return true; };
@@ -1014,6 +1014,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
     if (T.inTunnel(i) || under(i) || T.inSplit(i) || ((i / 24 | 0) + (sd > 0 ? 1 : 0)) % 3) continue; const p = T.pts[i]; if (p.y - gy > 3) continue;
     const x = p.x + p.rx * sd * (p.wall + 0.75), z = p.z + p.rz * sd * (p.wall + 0.75); if (!free(x, z, 1.2)) continue; kitPut('jersey', x, p.y, z, p.th - Math.PI / 2);
   }
+  const kitChunks = []; // each kit piece split into squares of the map, so the camera skips the squares it cannot see or that are too far
   if (KIT) {
     const KM = { metal: [0xb4bac4, 0.45, 0.42], dark: [0x4a4e58, 0.4, 0.5], rust: [0x9a6a48, 0.25, 0.75], concrete: [0xa6a4a0, 0, 0.9], rubber: [0xe0e4ec, 0, 0.9], iron: [0x5a5e68, 0.55, 0.45], stripe: [0xf0b030, 0, 0.5], glass: [0x0a1018, 0.9, 0.05] }; // light enough to read at night; a little self-light stands in for the street's glow
     const kmat = {}, Mx = new THREE.Matrix4(), Qx = new THREE.Quaternion(), Ex = new THREE.Euler(), Vx = new THREE.Vector3(), Sx = new THREE.Vector3(1, 1, 1), wc = new THREE.Color(1, 1, 1);
@@ -1029,9 +1030,14 @@ function buildTrackWorld(T, renderer, lowDetail) {
       g.userData.mats.forEach((mn, gi) => {
         const key = 'kit:' + name + '#' + gi; let sub = _MODEL[key];
         if (!sub) { sub = new THREE.BufferGeometry(); for (const a in g.attributes) sub.setAttribute(a, g.attributes[a]); sub.setIndex(g.index); const gr = g.groups[gi]; sub.setDrawRange(gr.start, gr.count); sub.boundingSphere = g.boundingSphere; sub.userData = { shared: true }; _MODEL[key] = sub; }
-        const im = new THREE.InstancedMesh(sub, matFor(mn), list.length), tinted = mn === 'fabric' || mn === 'paint' || mn === 'glowpanel' || mn === 'glowcap';
-        list.forEach((q, k) => { Mx.compose(Vx.set(q.x, q.y, q.z), Qx.setFromEuler(Ex.set(0, q.ry, 0)), Array.isArray(q.s) ? Sx.set(q.s[0], q.s[1], q.s[2]) : Sx.set(q.s, q.s, q.s)); im.setMatrixAt(k, Mx); if (tinted) im.setColorAt(k, (mn === 'glowpanel' || mn === 'glowcap' ? q.glow : q.tint) || wc); });
-        im.computeBoundingSphere(); group.add(im);
+        const tinted = mn === 'fabric' || mn === 'paint' || mn === 'glowpanel' || mn === 'glowcap', CH = tune.kit_chunk, cells = new Map();
+        for (const q of list) { const ck = Math.floor(q.x / CH) + ',' + Math.floor(q.z / CH); if (!cells.has(ck)) cells.set(ck, []); cells.get(ck).push(q); }
+        const sz = (g.boundingSphere ? g.boundingSphere.radius : 2) * (Array.isArray(list[0].s) ? Math.max(...list[0].s) : list[0].s), view = clamp(sz * tune.kit_view_per_metre, tune.kit_view_min, 1600) * (typeof GS !== 'undefined' ? GS.dist : 1); // small pieces vanish sooner than big ones
+        for (const cl of cells.values()) {
+          const im = new THREE.InstancedMesh(sub, matFor(mn), cl.length); let cx = 0, cz = 0;
+          cl.forEach((q, k) => { Mx.compose(Vx.set(q.x, q.y, q.z), Qx.setFromEuler(Ex.set(0, q.ry, 0)), Array.isArray(q.s) ? Sx.set(q.s[0], q.s[1], q.s[2]) : Sx.set(q.s, q.s, q.s)); im.setMatrixAt(k, Mx); if (tinted) im.setColorAt(k, (mn === 'glowpanel' || mn === 'glowcap' ? q.glow : q.tint) || wc); cx += q.x; cz += q.z; });
+          im.computeBoundingSphere(); group.add(im); const rad = im.boundingSphere ? im.boundingSphere.radius : CH; kitChunks.push({ im, x: cx / cl.length, z: cz / cl.length, d2: (view + rad) ** 2 });
+        }
       });
     }
   }
@@ -1062,7 +1068,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
 
   // ---- Rain ----
   let rain = null;
-  if (th.rain > 0 && !lowDetail) {
+  if (th.rain > 0 && !lowDetail && (typeof GS === 'undefined' || GS.rain)) {
     const N = 900, pos = new Float32Array(N * 6), seedPos = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { seedPos[i * 3] = rnd() * 70; seedPos[i * 3 + 1] = rnd() * 34; seedPos[i * 3 + 2] = rnd() * 70; }
     const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1115,6 +1121,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
     group, env: envRT.texture, fog: new THREE.FogExp2(th.fog, th.fogD), bg: new THREE.Color(th.fog),
     update(time, cam, info) {
       for (const f of anim) f(time, cam, info || {});
+      for (const c of kitChunks) c.im.visible = (cam.x - c.x) ** 2 + (cam.z - c.z) ** 2 < c.d2;
       if (rain) rain.visible = !(info && info.tunnel);
       sky.position.copy(cam); far.position.set(cam.x, Math.max(gy, -22) - 17 + farH / 2, cam.z);
       tx.chevron.offset.y = -(time * 1.6) % 1; tx.shock.offset.y = (time * 0.9) % 1; tx.shock.offset.x = Math.sin(time * 9) * 0.04;

@@ -60,9 +60,28 @@ const SKID = {
   clear() { if (this.pos) { this.life.fill(0); this.col.fill(0); } },
 };
 
+// ---- Graphics settings ---------------------------------------------------------------------
+// A preset sets every option; changing one option makes the set CUSTOM. res: share of the screen's own
+// pixels drawn (cap: the most pixels per CSS pixel); lamps, road and scenery multiply the amounts the
+// tuning in config.js asks for; dist multiplies how far scenery is drawn.
+const GFX_PRESETS = {
+  low:    { res: 0.67, cap: 1.25, bloom: false, lamps: 0,    road: 0.4, scenery: 0.5,  dist: 0.6, rain: false },
+  medium: { res: 0.85, cap: 1.5,  bloom: true,  lamps: 0.5,  road: 0.7, scenery: 0.8,  dist: 0.8, rain: true },
+  high:   { res: 1,    cap: 1.75, bloom: true,  lamps: 1,    road: 1,   scenery: 1,    dist: 1,   rain: true },
+  ultra:  { res: 1,    cap: 2,    bloom: true,  lamps: 1.67, road: 1.5, scenery: 1.25, dist: 1.5, rain: true },
+};
+const GFX_KEYS = ['res', 'cap', 'bloom', 'lamps', 'road', 'scenery', 'dist', 'rain'], GFX_WORLD = ['lamps', 'road', 'scenery', 'dist', 'rain']; // the second list is built into a map: a change rebuilds it
+const GS = Object.assign({ preset: 'auto', auto: true, fps: false, dyn: 1, bloomOff: false }, GFX_PRESETS.high); // what the drawing reads; dyn: auto's resolution
+function gfxValues(g) { // the options a saved setting stands for
+  const base = GFX_PRESETS[g.preset === 'auto' || g.preset === 'custom' || !GFX_PRESETS[g.preset] ? 'high' : g.preset], o = {};
+  for (const k of GFX_KEYS) o[k] = g.preset === 'custom' && g[k] != null ? g[k] : base[k];
+  return o;
+}
+function gfxPixelRatio() { return Math.max(0.5, Math.min(devicePixelRatio || 1, GS.cap) * GS.res * (GS.auto ? GS.dyn : 1)); }
+
 const GFX = {
   ok: false, renderer: null, world: null, camera: null, composer: null, renderPass: null, bloom: null,
-  tw: null, trackIdx: -1, T: null, quality: 'high', objs: null, show: null, fig: null, w: 1, h: 1, light: null, figLabels: [],
+  tw: null, trackIdx: -1, T: null, objs: null, show: null, fig: null, w: 1, h: 1, light: null, figLabels: [],
 
   init(glCanvas) {
     try { this.renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !CHEAP, powerPreference: 'high-performance' }); }
@@ -73,13 +92,30 @@ const GFX = {
     FX.init(this.world); SKID.init(this.world); this.ok = true;
     return true;
   },
-  setQuality(q) { this.quality = q; this.composer = null; this.resize(this.w, this.h); },
+  applySettings(g) { // from the options: set what the drawing reads; a change to the world rebuilds the map next time it loads
+    const v = gfxValues(g), key = JSON.stringify([g.preset, v, !!g.fps]); if (key === this._gkey) return; this._gkey = key;
+    const world = GFX_WORLD.map(k => GS[k]).join();
+    Object.assign(GS, v, { preset: g.preset, auto: g.preset === 'auto', fps: !!g.fps }); if (!GS.auto) { GS.dyn = 1; GS.bloomOff = false; }
+    if (GFX_WORLD.map(k => GS[k]).join() !== world) this.trackIdx = -1;
+    this.composer = null; this.resize(this.w, this.h);
+  },
+  // AUTO: once a second, a slow frame rate takes the resolution down a step; a steady fast one brings it back up.
+  // At the lowest step and still slow, bloom goes. Only in a race, where it matters.
+  autoTick(ms, racing) {
+    if (!this.ok || !GS.auto || CHEAP) return;
+    const a = this._auto || (this._auto = { ema: 16.7, t: 0, since: 0, slow: 0 });
+    if (!racing || ms > 250) return; // a stall (a map loading) says nothing about the frame rate
+    a.ema += (ms - a.ema) * 0.08; a.t += ms / 1000; a.since += ms / 1000; if (a.t < 1) return; a.t = 0;
+    const slowMs = 1000 / tune.auto_fps_low, fastMs = 1000 / tune.auto_fps_high;
+    if (a.ema > slowMs) { if (GS.dyn > tune.auto_res_min + 1e-3) { GS.dyn = Math.max(tune.auto_res_min, GS.dyn - 0.1); a.since = 0; this.resize(this.w, this.h); } else if (++a.slow >= 5 && !GS.bloomOff && GS.bloom) { GS.bloomOff = true; this.composer = null; this.resize(this.w, this.h); } }
+    else { a.slow = 0; if (a.ema < fastMs && a.since > 6 && GS.dyn < 1) { GS.dyn = Math.min(1, GS.dyn + 0.05); a.since = 3; this.resize(this.w, this.h); } }
+  },
   resize(w, h) {
     this.w = w; this.h = h; if (!this.ok) return;
-    const pr = CHEAP ? 0.5 : Math.min(devicePixelRatio || 1, this.quality === 'high' ? 1.75 : 1);
+    const pr = CHEAP ? 0.5 : gfxPixelRatio();
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    if (!CHEAP && this.quality === 'high') {
+    if (!CHEAP && GS.bloom && !GS.bloomOff) {
       if (!this.composer) {
         this.composer = new THREE.EffectComposer(this.renderer); this.renderPass = new THREE.RenderPass(this.world, this.camera);
         this.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.36, 0.45, 0.8);
@@ -106,7 +142,7 @@ const GFX = {
     const T = sampleTrack(def, tune.road_half_width, tune.shoulder); this.T = T; this.trackIdx = idx;
     if (!this.ok) return T;
     if (this.tw) { this.world.remove(this.tw.group); this.tw.dispose(); }
-    this.tw = buildTrackWorld(T, this.renderer, this.quality !== 'high' || CHEAP);
+    this.tw = buildTrackWorld(T, this.renderer, CHEAP || GS.scenery < 0.75);
     this.world.add(this.tw.group); this.world.fog = this.tw.fog; this.world.background = this.tw.bg; this.world.environment = this.tw.env;
     return T;
   },
@@ -116,6 +152,7 @@ const GFX = {
   },
   raceBuilt(R) {
     FX.clear(); SKID.clear(); if (!this.ok) return;
+    if (GS.auto && GS.bloomOff) { GS.bloomOff = false; this.composer = null; this.resize(this.w, this.h); } // AUTO tries the glow again each race
     const o = { cubes: [], hz: [], chips: null, list: [] }, th = R.def.theme;
     R.cubes.forEach(c => { const m = makeItemMesh('cube'); m.position.set(c.x, c.y, c.z); this.world.add(m); o.cubes.push(m); o.list.push(m); });
     R.hz.forEach(h => { const m = makeHazard(h.look, th.accent); this.world.add(m); o.hz.push(m); o.list.push(m); });

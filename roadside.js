@@ -7,6 +7,7 @@
 // light cannot reach, and real lamp light handed to the lamps nearest the camera.
 // Called from buildTrackWorld (track.js) with that function's helpers in ctx.
 const RS = {};
+RS.set = (k, lowDetail) => typeof GS !== 'undefined' && !CHEAP ? GS[k] : (lowDetail ? 0.5 : 1); // the player's graphics setting, or half for a cheap draw
 
 // ---- Textures ----------------------------------------------------------------------------------------
 RS.concreteTex = (rnd, stone) => canvasTex(256, 256, (g, w, h) => {
@@ -112,7 +113,7 @@ RS.surface = c => {
     if (T.inGap(a.i) || T.inGap(e.i)) return;
     batch.quad(V(a.x, a.y + y, a.z), V(b.x, b.y + y, b.z), V(e.x, e.y + y, e.z), V(f.x, f.y + y, f.z), one, cellUV(cell, flip));
   };
-  const dens = tune.road_decals * (lowDetail ? 0.5 : 1), latIn = m => rr(-hw + m, hw - m), sp = T.sp;
+  const dens = tune.road_decals * RS.set('road', lowDetail), latIn = m => rr(-hw + m, hw - m), sp = T.sp;
   for (let i = 0; i < T.n; i++) {
     const p = T.pts[i], d = p.d; if (p.gap) continue;
     if (rnd() < 0.07 * dens) lay(dec, d, latIn(1.5), rr(3, 6), rr(1.2, 2.4), rnd() * 4 | 0, rnd() < 0.5); // cracks
@@ -139,7 +140,7 @@ RS.surface = c => {
       if (bend && a < 0) a = i;
       if (!bend && a >= 0) {
         const b = i, len = b - a; if (len > 4) {
-          const ins = T.pts[(a + b) >> 1].k > 0 ? -1 : 1, e0 = Math.max(0, a - 4), e1 = b + 4, sets = Math.max(1, Math.round(tune.tyre_marks * 2));
+          const ins = T.pts[(a + b) >> 1].k > 0 ? -1 : 1, e0 = Math.max(0, a - 4), e1 = b + 4, sets = Math.max(1, Math.round(tune.tyre_marks * 2 * Math.min(1, RS.set('road', false))));
           for (let s = 0; s < sets; s++) { const off = rr(-1.4, 1.4), amp = hw * rr(0.45, 0.65);
             for (const w of [-0.78, 0.78]) for (let q = e0; q < e1; q++) {
               const t0 = (q - e0) / (e1 - e0), t1 = (q + 1 - e0) / (e1 - e0), l0 = ins * amp * -Math.cos(t0 * TAU) + off + w, l1 = ins * amp * -Math.cos(t1 * TAU) + off + w;
@@ -159,7 +160,7 @@ RS.surface = c => {
   // Puddles: still water that mirrors the district (its environment map), in town after rain and on forest mud.
   const wet = city ? th.rain > 0 : JG;
   if (wet && tune.puddles > 0) {
-    const N = Math.round(T.L / 30 * tune.puddles * (lowDetail ? 0.5 : 1));
+    const N = Math.round(T.L / 30 * tune.puddles * RS.set('road', lowDetail));
     for (let q = 0; q < N; q++) { const d = rnd() * T.L, lat = rnd() < 0.6 ? (rnd() < 0.5 ? -1 : 1) * rr(hw - 3, hw - 0.6) : latIn(2); lay(pud, d, lat, rr(2.5, 6), rr(1.6, 3.6), 12 + (rnd() * 2 | 0), rnd() < 0.5, 0.026); }
     if (pud.count) {
       // water: a dielectric, so it mirrors most at a low angle, as a driver sees it
@@ -203,7 +204,7 @@ RS.tunnelMat = c => { const t = RS.tileTex(c.rnd); t.anisotropy = c.aniso; c.kil
 // A handful of point lights, always the same number so no shader is rebuilt, moved each frame to the
 // lamps closest to the camera and faded in and out with distance, so cars brighten as they pass under.
 RS.lights = c => {
-  const { group, spots, lowDetail } = c, N = Math.max(0, Math.round(tune.lamp_lights * (lowDetail ? 0.5 : 1)));
+  const { group, spots, lowDetail } = c, N = Math.max(0, Math.round(tune.lamp_lights * RS.set('lamps', lowDetail)));
   if (!N || !spots.length) return () => {};
   const L = []; for (let q = 0; q < N; q++) { const l = new THREE.PointLight(0xffffff, 0, tune.lamp_light_reach, 2); group.add(l); L.push(l); }
   const order = spots.map((s, k) => k), d2 = new Float32Array(spots.length), far = tune.lamp_light_reach * 3.2;
