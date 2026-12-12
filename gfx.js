@@ -1,0 +1,268 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Is holding a drift to charge and spend boost, while trading items with seven rivals, fun for a whole cup?
+// Date: 2026-12-03
+// Drawing: the WebGL renderer, the track world, the showroom, the figures line-up, particles
+// and the per-frame sync from race state to meshes. Nothing here changes the race.
+'use strict';
+
+const vr = mulberry(90210); // look-only randomness: shake, flicker
+
+const FX = { // one pool of additive sparks
+  n: 900, head: 0, pos: null, col: null, vel: null, life: null, max: null, rgb: null, points: null,
+  init(world) {
+    const n = this.n; this.pos = new Float32Array(n * 3).fill(-9999); this.col = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n).fill(1); this.rgb = new Float32Array(n * 3);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.6, map: softDot(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, toneMapped: false }));
+    this.points.frustumCulled = false; this.points.renderOrder = 4; world.add(this.points);
+  },
+  emit(x, y, z, vx, vy, vz, life, r, g, b) {
+    if (!this.pos) return; const i = this.head; this.head = (i + 1) % this.n;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z; this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
+    this.life[i] = life; this.max[i] = life; this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
+  },
+  burst(x, y, z, count, r, g, b, speed) { for (let i = 0; i < count; i++) { const a = vr() * TAU, u = vr() * 2 - 1, s = speed * (0.4 + vr() * 0.6), q = Math.sqrt(1 - u * u); this.emit(x, y, z, Math.cos(a) * q * s, Math.abs(u) * s * 0.8 + 1, Math.sin(a) * q * s, 0.35 + vr() * 0.4, r, g, b); } },
+  step(dt) {
+    SKID.step(dt); if (!this.pos) return;
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) continue; this.life[i] -= dt;
+      if (this.life[i] <= 0) { this.pos[i * 3 + 1] = -9999; continue; }
+      this.vel[i * 3 + 1] -= 9 * dt; this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      const f = this.life[i] / this.max[i]; this.col[i * 3] = this.rgb[i * 3] * f; this.col[i * 3 + 1] = this.rgb[i * 3 + 1] * f; this.col[i * 3 + 2] = this.rgb[i * 3 + 2] * f;
+    }
+  },
+  sync() { SKID.sync(); if (this.points) { this.points.geometry.attributes.position.needsUpdate = true; this.points.geometry.attributes.color.needsUpdate = true; } },
+  clear() { if (this.pos) { this.life.fill(0); for (let i = 0; i < this.n; i++) this.pos[i * 3 + 1] = -9999; } },
+};
+
+const SKID = {
+  n: 700, head: 0, pos: null, col: null, life: null, rgb: null, mesh: null, LIFE: 2.4,
+  init(world) {
+    const n = this.n; this.pos = new Float32Array(n * 12); this.col = new Float32Array(n * 12); this.life = new Float32Array(n); this.rgb = new Float32Array(n * 3);
+    const idx = []; for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3)); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; world.add(this.mesh);
+  },
+  add(ax, ay, az, bx, by, bz, w, r, g, b) {
+    if (!this.pos) return; const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l < 0.01) return;
+    const px = -dz / l * w, pz = dx / l * w, i = this.head, o = i * 12; this.head = (i + 1) % this.n;
+    const P = this.pos; P[o] = ax - px; P[o + 1] = ay; P[o + 2] = az - pz; P[o + 3] = ax + px; P[o + 4] = ay; P[o + 5] = az + pz; P[o + 6] = bx + px; P[o + 7] = by; P[o + 8] = bz + pz; P[o + 9] = bx - px; P[o + 10] = by; P[o + 11] = bz - pz;
+    this.life[i] = this.LIFE; this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
+  },
+  step(dt) {
+    if (!this.pos) return;
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) continue; this.life[i] -= dt; const f = Math.max(0, this.life[i] / this.LIFE) * 0.75, o = i * 12;
+      for (let v = 0; v < 4; v++) { this.col[o + v * 3] = this.rgb[i * 3] * f; this.col[o + v * 3 + 1] = this.rgb[i * 3 + 1] * f; this.col[o + v * 3 + 2] = this.rgb[i * 3 + 2] * f; }
+    }
+  },
+  sync() { if (this.mesh) { this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.color.needsUpdate = true; } },
+  clear() { if (this.pos) { this.life.fill(0); this.col.fill(0); } },
+};
+
+const GFX = {
+  ok: false, renderer: null, world: null, camera: null, composer: null, renderPass: null, bloom: null,
+  tw: null, trackIdx: -1, T: null, quality: 'high', objs: null, show: null, fig: null, w: 1, h: 1, light: null, figLabels: [],
+
+  init(glCanvas) {
+    try { this.renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !CHEAP, powerPreference: 'high-performance' }); }
+    catch (e) { this.ok = false; return false; }
+    const r = this.renderer; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = false;
+    this.world = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 3200);
+    this.light = new THREE.PointLight(0xffffff, 0, 10, 1.6); this.world.add(this.light);
+    FX.init(this.world); SKID.init(this.world); this.ok = true;
+    return true;
+  },
+  setQuality(q) { this.quality = q; this.composer = null; this.resize(this.w, this.h); },
+  resize(w, h) {
+    this.w = w; this.h = h; if (!this.ok) return;
+    const pr = CHEAP ? 0.5 : Math.min(devicePixelRatio || 1, this.quality === 'high' ? 1.75 : 1);
+    this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (!CHEAP && this.quality === 'high') {
+      if (!this.composer) {
+        this.composer = new THREE.EffectComposer(this.renderer); this.renderPass = new THREE.RenderPass(this.world, this.camera);
+        this.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.36, 0.45, 0.8);
+        this.lens = new THREE.ShaderPass({
+          uniforms: { tDiffuse: { value: null }, amount: { value: 1 } },
+          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv; void main() { vec2 d = vUv - 0.5; float r2 = dot(d, d); vec2 o = d * r2 * 0.014 * amount; vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b); c *= 1.0 - r2 * 1.55 * amount; gl_FragColor = vec4(c, 1.0); }',
+        });
+        this.composer.addPass(this.renderPass); this.composer.addPass(this.bloom); this.composer.addPass(this.lens); this.composer.addPass(new THREE.OutputPass());
+      }
+      this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
+    } else this.composer = null;
+  },
+  render(scene, camera) {
+    if (!this.ok) return;
+    if (this.composer) { this.renderPass.scene = scene; this.renderPass.camera = camera; this.composer.render(); }
+    else this.renderer.render(scene, camera);
+  },
+
+  // ---- Tracks ----
+  loadTrack(idx) {
+    const def = TRACKS[idx];
+    if (this.trackIdx === idx && this.T) return this.T;
+    const T = sampleTrack(def, tune.road_half_width, tune.shoulder); this.T = T; this.trackIdx = idx;
+    if (!this.ok) return T;
+    if (this.tw) { this.world.remove(this.tw.group); this.tw.dispose(); }
+    this.tw = buildTrackWorld(T, this.renderer, this.quality !== 'high' || CHEAP);
+    this.world.add(this.tw.group); this.world.fog = this.tw.fog; this.world.background = this.tw.bg; this.world.environment = this.tw.env;
+    return T;
+  },
+  skid(k, side, x, y, z, r, g, b) { // one more length of trail behind a drifting wheel
+    const p = k.skid[side]; if (p && (p.x - x) ** 2 + (p.z - z) ** 2 < 9) SKID.add(p.x, p.y, p.z, x, y, z, 0.16, r, g, b);
+    k.skid[side] = { x, y, z };
+  },
+  raceBuilt(R) {
+    FX.clear(); SKID.clear(); if (!this.ok) return;
+    const o = { cubes: [], hz: [], chips: null, list: [] }, th = R.def.theme;
+    R.cubes.forEach(c => { const m = makeItemMesh('cube'); m.position.set(c.x, c.y, c.z); this.world.add(m); o.cubes.push(m); o.list.push(m); });
+    R.hz.forEach(h => { const m = makeHazard(h.look, th.accent); this.world.add(m); o.hz.push(m); o.list.push(m); });
+    if (R.chips.length) {
+      const g = new THREE.CylinderGeometry(0.52, 0.52, 0.14, 6); g.rotateX(Math.PI / 2);
+      o.chips = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffc23d, toneMapped: false }), R.chips.length); o.chips.frustumCulled = false; this.world.add(o.chips);
+    }
+    this.light.color.set(R.focus.def.accent); this.light.intensity = 7;
+    this.objs = o;
+  },
+  raceCleared() {
+    if (!this.ok || !this.objs) return;
+    this.objs.list.forEach(m => { this.world.remove(m); m.traverse(q => { if (q.geometry && !(q.geometry.userData && q.geometry.userData.shared)) q.geometry.dispose(); (Array.isArray(q.material) ? q.material : q.material ? [q.material] : []).forEach(t => t.dispose && t.dispose()); }); });
+    if (this.objs.chips) { this.world.remove(this.objs.chips); this.objs.chips.geometry.dispose(); this.objs.chips.material.dispose(); }
+    this.objs = null; this.light.intensity = 0;
+  },
+  makeGhost(kartId) {
+    const def = KARTS.find(k => k.id === kartId), m = makeKart(kartId, def.paint, def.accent, {});
+    const mat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false });
+    m.group.traverse(q => { if (q.isMesh) q.material = mat; }); m.shield.visible = false; m.aura.visible = false; m.flames.forEach(f => { f.visible = false; });
+    if (this.ok) this.world.add(m.group);
+    return m;
+  },
+
+  // ---- A frame of the race ----
+  drawRace(R, alpha, time) {
+    if (!this.ok) return;
+    const T = R.T, M = this._m || (this._m = new THREE.Matrix4()), Q = this._q || (this._q = new THREE.Quaternion()), E = this._e || (this._e = new THREE.Euler()), V = this._v || (this._v = new THREE.Vector3()), S = this._s || (this._s = new THREE.Vector3());
+    const racing = R.phase === 'race' || R.phase === 'done';
+    for (const k of R.karts) { // each car: where it is, and every moving part of it
+      const m = k.mesh, x = lerp(k.px, k.x, alpha), y = lerp(k.py, k.y, alpha), z = lerp(k.pz, k.z, alpha), h = k.ph + angDiff(k.h, k.ph) * alpha, p = T.pts[k.seg];
+      const spd = clamp(Math.abs(k.v) / 30, 0, 1.5), boosted = k.boostT > 0 || k.burning || k.hardT > 0, sv = k.sv || 0;
+      m.group.position.set(x, y, z); m.group.rotation.y = h;
+      m.tilt.rotation.x = -Math.atan(p.slope * Math.cos(angDiff(k.h, p.th)));
+      const hop = k.hopT > 0 ? Math.sin(Math.PI * (1 - k.hopT / 0.22)) * 0.36 : 0, pop = k.spinT > 0 ? Math.sin(Math.PI * clamp(k.spinT / tune.spin_time, 0, 1)) * 0.45 : 0;
+      const bob = m.hover ? 0.14 + Math.sin(time * 5 + k.idx) * 0.05 : Math.sin(k.wheelA * 2.1 + k.idx) * 0.012 * spd + (k.offroad ? Math.sin(k.wheelA * 6) * 0.03 : 0); // suspension, and the grate's rattle
+      m.body.position.y = hop + bob + pop + k.air + (!racing && k.rev > 0.5 ? Math.sin(time * 60 + k.idx) * 0.012 : 0); // k.air: up a ramp, or off its lip
+      m.body.rotation.y = -k.slip + k.spinA + (k.slickT > 0 ? Math.sin(time * 28) * 0.3 : 0);                 // the slide angle
+      m.body.rotation.z = -sv * (m.hover ? 0.2 : 0.1) * clamp(k.v / 20, 0, 1) - k.slip * 0.14;                 // roll into the bend
+      m.body.rotation.x = clamp(-k.accVis * 0.0045, -0.07, 0.09) + (boosted ? -0.045 : 0) + (k.flying ? clamp(-k.vy * 0.03, -0.3, 0.32) : k.onRamp ? -0.2 : 0) + (k.trick && k.flying ? Math.sin(time * 14) * 0.25 : 0);                     // squat under power, dive under brakes
+      for (const w of m.wheels) { w.spin.rotation.x = k.wheelA / w.r; if (w.front) w.pivot.rotation.y = -sv * 0.42 + k.slip * 0.5; } // front wheels counter-steer in a slide
+      m.driver.rotation.z = -sv * 0.2; m.driver.rotation.y = -sv * 0.3 - k.slip * 0.4; if (m.steer) m.steer.rotation.z = sv * 1.7 - k.slip * 1.2; // hands turn the wheel                         // the driver leans and looks into the bend
+      for (const q of m.spin3) q.o.rotation[q.axis] = time * q.rate;
+      m.mats.tail.color.setRGB(k.braking ? 1 : 0.42, k.braking ? 0.16 : 0.04, k.braking ? 0.2 : 0.06);         // brake lights
+      const fl = boosted ? 1.5 + Math.sin(time * 40 + k.idx) * 0.3 : (racing && k.thr > 0.3 ? 0.34 + Math.sin(time * 50 + k.idx) * 0.08 : 0), fw = boosted ? 1.5 : 0.8;
+      for (const f of m.flames) { f.visible = fl > 0; if (fl > 0) { f.scale.set(fw, fl, fw); f.position.z = f.userData.z - fl * 0.5; } }
+      m.mats.flame.color.setHex(k.burning ? 0x40d0ff : boosted ? 0xffa040 : 0xff6a30);
+      m.shield.visible = k.shieldT > 0; if (m.shield.visible) m.shield.rotation.y = time * 1.6;
+      m.aura.visible = k.hardT > 0; if (m.aura.visible) m.aura.material.color.setHSL((time * 1.4) % 1, 1, 0.62);
+      m.glowMat.opacity = 0.26 + (boosted ? 0.4 : 0) + (k.drift ? 0.12 * k.tier : 0);
+      m.group.visible = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0);
+      if (k !== R.focus && !R.demo && (x - lerp(R.cam.px, R.cam.x, alpha)) ** 2 + (z - lerp(R.cam.pz, R.cam.z, alpha)) ** 2 < 14) m.group.visible = false; // a rival sitting on the camera would block the view
+    }
+    if (R.ghost) {
+      const g = R.ghost, p = R.player, f = Math.max(0, (R.t - p.lapStart) / (STEP * 6)), i = Math.floor(f), n = g.data.length / 4;
+      if (i + 1 < n && R.phase === 'race' && p.lap >= 1) {
+        const a = i * 4, b = a + 4, w = f - i; g.mesh.group.visible = true;
+        g.mesh.group.position.set(lerp(g.data[a], g.data[b], w) / 10, lerp(g.data[a + 1], g.data[b + 1], w) / 10, lerp(g.data[a + 2], g.data[b + 2], w) / 10);
+        g.mesh.group.rotation.y = g.data[a + 3] / 100 + angDiff(g.data[b + 3] / 100, g.data[a + 3] / 100) * w;
+      } else g.mesh.group.visible = false;
+    }
+    for (const e of R.ents) {
+      const m = e.mesh; m.position.set(e.x, e.y, e.z);
+      if (e.type === 'seeker' || e.type === 'slug') m.rotation.y = e.h;
+      else if (e.type === 'mine') { m.rotation.y = time * 2; m.userData.blink.visible = Math.floor(time * 6) % 2 === 0; }
+      else if (e.type === 'slick') m.scale.set(tune.slick_radius, 1, tune.slick_radius);
+      else if (e.type === 'lance') { const r = tune.lance_radius * (e.struck ? 1 : 0.4 + 0.6 * clamp(e.t / tune.lance_delay, 0, 1)); m.userData.ring.scale.set(r, r, 1); m.userData.ring.rotation.z = time * 3; m.userData.beam.visible = !!e.struck; m.userData.beam.scale.set(tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1)), 1, tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1))); }
+      else if (e.type === 'emp') { const r = tune.emp_radius * clamp(e.t / 0.6, 0.02, 1); m.scale.set(r, r * 0.5, r); }
+    }
+    const o = this.objs;
+    if (o) {
+      R.cubes.forEach((c, i) => { const m = o.cubes[i]; m.visible = c.t <= 0; m.rotation.set(time * 0.9, time * 1.3 + i, 0); m.position.y = c.y + Math.sin(time * 2.2 + i) * 0.15; });
+      if (o.chips) {
+        R.chips.forEach((c, i) => { const s = c.t > 0 ? 0.0001 : 1; M.compose(V.set(c.x, c.y + Math.sin(time * 3 + i * 0.7) * 0.08, c.z), Q.setFromEuler(E.set(0, time * 3.2 + i * 0.5, 0)), S.set(s, s, s)); o.chips.setMatrixAt(i, M); });
+        o.chips.instanceMatrix.needsUpdate = true;
+      }
+      R.hz.forEach((h, i) => {
+        const m = o.hz[i], sp = m.userData.spin; m.position.set(h.x, h.y + (h.look === 'drone' || h.look === 'orb' ? Math.sin(time * 2.4 + i) * 0.18 : 0), h.z); m.rotation.y = h.th || 0;
+        if (h.look === 'barrel' || h.look === 'boulder') sp[0].rotation[h.look === 'barrel' ? 'y' : 'z'] = h.latNow / 1.15;
+        else if (h.look === 'raptor') { const u = m.userData, dl = h.latNow - (u.pl === undefined ? h.latNow : u.pl); u.pl = h.latNow; if (dl) u.dir = dl > 0 ? 1 : -1; m.rotation.y = (h.th || 0) - (u.dir || 1) * Math.PI / 2; sp.forEach((q, n) => { q.rotation.x = Math.sin(time * 15 + n * Math.PI) * 0.6; }); m.position.y += Math.abs(Math.sin(time * 15)) * 0.12; } // it runs the way it faces
+        else if (h.look === 'rock') { /* still */ }
+        else if (h.look === 'orb') { sp[0].rotation.z = time * 2.4; sp[1].rotation.y = time * 1.7; }
+        else sp.forEach((s, q) => { s.rotation.y = time * (22 + q) * (h.look === 'sentry' ? 0.3 : 1); });
+      });
+    }
+    const c = R.cam, cam = this.camera, sh = c.shake * (REDUCED_MOTION ? 0.2 : 1);
+    cam.position.set(lerp(c.px, c.x, alpha) + (vr() - 0.5) * sh, lerp(c.py, c.y, alpha) + (vr() - 0.5) * sh, lerp(c.pz, c.z, alpha) + (vr() - 0.5) * sh);
+    cam.lookAt(lerp(c.plx, c.lx, alpha), lerp(c.ply, c.ly, alpha), lerp(c.plz, c.lz, alpha));
+    const fov = lerp(c.pfov, c.fov, alpha); if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const f = R.focus; this.light.position.set(lerp(f.px, f.x, alpha), f.y + 0.45, lerp(f.pz, f.z, alpha));
+    if (this.tw) this.tw.update(time, cam.position, { phase: R.phase, phaseT: R.phaseT, tunnel: T.inTunnel(R.focus.seg), demo: R.demo });
+    FX.sync(); this.render(this.world, cam);
+  },
+
+  // ---- The showroom: one kart on a turntable ----
+  buildShow() {
+    const s = new THREE.Scene(); s.background = new THREE.Color(0x05060d); let bg = null;
+    if (HAS_ART) { bg = artTex(ART.garage, { clamp: true }); s.background = bg; s.backgroundIntensity = 0.62; } else s.fog = new THREE.FogExp2(0x05060d, 0.03); // the painted garage stands behind the turntable
+    const env = new THREE.Scene(); env.background = new THREE.Color(0x080a14);
+    const panel = (hex, k, x, y, z, w, h, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; env.add(m); };
+    panel(0xff2bd6, 0.9, -20, 6, 0, 40, 5, Math.PI / 2); panel(0x19e3ff, 0.9, 20, 6, 0, 40, 5, Math.PI / 2); panel(0xffffff, 0.9, 0, 12, -20, 30, 5, 0); panel(0xffb020, 0.6, 0, 3, 20, 40, 3, 0);
+    const pm = new THREE.PMREMGenerator(this.renderer); s.environment = pm.fromScene(env, 0.04).texture;
+    if (HAS_ART) whenArt(artImage(ART.garage), () => { const t = artTex(ART.garage, { clamp: true }); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; const p2 = new THREE.PMREMGenerator(this.renderer); s.environment = p2.fromEquirectangular(t).texture; p2.dispose(); t.dispose(); }); // the garage itself in the paint
+    pm.dispose();
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x0a0c14, metalness: 0.6, roughness: 0.5, envMapIntensity: 0.6 })); floor.rotation.x = -Math.PI / 2; if (!HAS_ART) s.add(floor);
+    if (HAS_ART) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: softDot(), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; s.add(sh); }
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.5, 0.22, 48), new THREE.MeshStandardMaterial({ color: 0x161a26, metalness: 0.9, roughness: 0.3 })); disc.position.y = 0.11; s.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.42, 0.05, 6, 64), new THREE.MeshBasicMaterial({ color: 0x19e3ff, toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.23; s.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.04, 6, 64), new THREE.MeshBasicMaterial({ color: 0xff2bd6, toneMapped: false })); ring2.rotation.x = Math.PI / 2; ring2.position.y = 0.03; s.add(ring2);
+    for (let i = 0; i < (HAS_ART ? 0 : 7); i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 9, 0.14), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff2bd6 : 0x19e3ff, toneMapped: false })); const a = -1.3 + i * 0.43; b.position.set(Math.sin(a) * 13, 4.5, -Math.cos(a) * 13); s.add(b); }
+    s.add(new THREE.HemisphereLight(0x8fa8ff, 0x10121c, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(4, 8, 6); s.add(d);
+    const d2 = new THREE.DirectionalLight(0xff2bd6, 0.5); d2.position.set(-6, 6, -4); s.add(d2);
+    const cam = new THREE.PerspectiveCamera(36, this.w / this.h, 0.2, 200);
+    this.show = { scene: s, cam, kart: null, key: '', spin: new THREE.Group(), bg }; s.add(this.show.spin); this.show.spin.position.y = 0.22;
+  },
+  drawShow(kartId, paintHex, time, shift, opts) {
+    if (!this.ok) return; if (!this.show) this.buildShow();
+    const sh = this.show, def = KARTS.find(k => k.id === kartId), hex = paintHex != null ? paintHex : def.paint, key = kartId + ':' + hex + ':' + JSON.stringify(opts || {});
+    if (sh.key !== key) { if (sh.kart) { sh.spin.remove(sh.kart.group); sh.kart.dispose(); } sh.kart = makeKart(kartId, hex, def.accent, opts || {}); sh.spin.add(sh.kart.group); sh.key = key; }
+    sh.spin.rotation.y = time * 0.5 + 0.6; if (sh.kart.hover) sh.kart.body.position.y = 0.14 + Math.sin(time * 3) * 0.05;
+    for (const q of sh.kart.spin3) q.o.rotation[q.axis] = time * q.rate; for (const w of sh.kart.wheels) w.spin.rotation.x = time * 1.5;
+    if (sh.bg) { const ia = 2048 / 878, va = this.w / this.h; if (va < ia) { sh.bg.repeat.set(va / ia, 1); sh.bg.offset.set((1 - va / ia) / 2, 0); } else { sh.bg.repeat.set(1, ia / va); sh.bg.offset.set(0, (1 - ia / va) / 2); } } // cover the view, whatever its shape
+    const far = shift < -2.5 ? 1.32 : 1; // beside a wide panel the car sits further back, up and to the right
+    sh.cam.aspect = this.w / this.h; sh.cam.position.set(6.6 * far, 3.0 * far, 8.2 * far); sh.cam.lookAt(shift || 0, far > 1 ? -0.7 : 0.7, 0); sh.cam.updateProjectionMatrix();
+    this.render(sh.scene, sh.cam);
+  },
+
+  // ---- The figures line-up: every kart and hazard side by side, named ----
+  buildFig() {
+    if (!this.show) this.buildShow();
+    const s = new THREE.Scene(); s.background = new THREE.Color(0x0a0c16); s.environment = this.show.scene.environment;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshStandardMaterial({ color: 0x1a1e2c, metalness: 0.5, roughness: 0.5 })); floor.rotation.x = -Math.PI / 2; if (!HAS_ART) s.add(floor);
+    if (HAS_ART) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: softDot(), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; s.add(sh); }
+    s.add(new THREE.HemisphereLight(0xffffff, 0x30344a, 2.4)); const d = new THREE.DirectionalLight(0xffffff, 2.6); d.position.set(6, 14, 10); s.add(d);
+    const cam = new THREE.PerspectiveCamera(30, this.w / this.h, 0.5, 300); const labels = [];
+    KARTS.forEach((k, i) => { // all forty cars, each with a different driver and one part bolted on
+      const part = PARTS[i % PARTS.length], parts = {}; parts[part.slot] = part.id;
+      const m = makeKart(k.id, k.paint, k.accent, { look: HEROES[i % HEROES.length].look, parts }), x = (i % 8 - 3.5) * 6.2, z = -30 + Math.floor(i / 8) * 7.2;
+      m.group.position.set(x, 0, z); m.group.rotation.y = 0.95; m.glowMat.opacity = 0.18; m.beam.visible = false; s.add(m.group); labels.push({ name: k.name, p: new THREE.Vector3(x, 0, z + 3.4) });
+    });
+    ['drone', 'crate', 'orb', 'barrel', 'sentry', 'bollard', 'raptor', 'boulder', 'rock'].forEach((look, i) => { const m = makeHazard(look, 0xff3b5c), x = (i - 4) * 5.2, z = 15.5; m.position.set(x, 0, z); m.rotation.y = 0.5; s.add(m); labels.push({ name: look.toUpperCase(), p: new THREE.Vector3(x, 0, z + 3.2) }); });
+    this.fig = { scene: s, cam, labels };
+  },
+  drawFigures() {
+    if (!this.ok) return; if (!this.fig) this.buildFig();
+    const f = this.fig; f.cam.aspect = this.w / this.h; f.cam.fov = 34; f.cam.position.set(0, 58, 54); f.cam.lookAt(0, 0, -5.5); f.cam.updateProjectionMatrix(); f.cam.updateMatrixWorld();
+    this.figLabels = f.labels.map(l => { const v = l.p.clone().project(f.cam); return { name: l.name, x: (v.x * 0.5 + 0.5), y: (-v.y * 0.5 + 0.5) }; });
+    this.render(f.scene, f.cam);
+  },
+};

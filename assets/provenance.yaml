@@ -1,0 +1,482 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+# - path: assets/hit.wav      # relative to this game's folder
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced; leave the line out otherwise
+- path: vendor/three.js
+  origin: licensed
+  source: {product: three.js, version: "0.186.1", url: https://threejs.org}
+  licence: {id: MIT}
+  tool: "esbuild 0.28.2, one plain script for play from a file"
+  date: 2026-12-03
+  ships: true
+- path: assets/ad_android.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/ad_cell.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/ad_hover.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/ad_noodle.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/asphalt.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/boss_kage.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/boss_null.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/boss_vex.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/facade_a.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/facade_b.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/facade_c.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/garage.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_atlas.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_aura.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_bolt.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_cipher.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_echo.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_ghost.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_grip.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_havoc.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_jax.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_kira.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_nova.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_nyx.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_oracle.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_pixel.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_razor.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_sparks.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_tank.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_volt.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_zenith.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_zip.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/keyart.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/pano_city.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/pano_core.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/pano_port.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/art.js
+  origin: code
+  tool: "a Pillow build script: the JPEGs beside it, as data URIs"
+  model: "claude-fable-5-2"
+  date: 2026-12-04
+  ships: true
+- path: assets/pano_jungle.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/jungle_wall.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/jungle_mud.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/jungle_floor.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_dash.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_moss.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_rivet.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_lumen.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_brute.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_penny.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_flint.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_sable.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_gizmo.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_dock.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_skye.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_fang.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_blitz.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_vesper.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_onyx.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_tempest.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_hex.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_rex.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_solace.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/hero_paragon.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/boss_talon.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/boss_zero.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-04
+  ships: false
+- path: assets/pano_sky.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/models.js
+  origin: code
+  tool: "Blender 5.3, modelled by blender/build_parts.py"
+  date: 2026-12-05
+  ships: false
+- path: assets/boss_wraith.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/boss_vanta.jpg
+  origin: ai
+  tool: "Higgsfield image generation, resized with Pillow"
+  model: "gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/hypercars.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from Higgsfield pictures, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_hypercars.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/citykit.js
+  origin: code
+  tool: "Blender 5.3, modelled by blender/build_city.py (helpers in blender/kitlib.py)"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_bazaar.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_harbor.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_skyline.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_datacore.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_acid.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_citadel.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/landmarks/lm_zeroline.js
+  origin: ai
+  tool: "Higgsfield image-to-3D (Tripo P2) from a Higgsfield picture, fitted in Blender 5.3 by blender/fit_model.py, packed by blender/pack_landmarks.js"
+  model: "tripo_p2_image_to_3d, gpt_image_2_6"
+  date: 2026-12-05
+  ships: false
+- path: assets/junglekit.js
+  origin: code
+  tool: "Blender 5.3, modelled by blender/build_jungle.py (helpers in blender/kitlib.py)"
+  date: 2026-12-06
+  ships: false
+- path: assets/skykit.js
+  origin: code
+  tool: "Blender 5.3, modelled by blender/build_sky.py (helpers in blender/kitlib.py)"
+  date: 2026-12-06
+  ships: false

@@ -1,0 +1,19 @@
+# OVERCLOCK GP
+
+An eight-kart item racer through a rain-soaked neon megacity, its rainforests and Sky Land. Drift to charge your battery, boost on Shift or X, and spend credits in the garage on the kart you win the next cup with.
+
+## Play
+
+Open `index.html` in a browser (Chrome or Edge). There's nothing to install and no server: it runs offline from the folder.
+
+- Keyboard: WASD or arrows to steer, accelerate and brake; Space drift; Shift or X boost; E item; Q look back; R reset; Esc pause
+- PS5 DualSense: left stick steer, R2 accelerate, L2 brake, R1 or Cross drift, Circle boost, Square or L1 item
+- Phone: auto-accelerate, left thumb steers, buttons on the right
+
+## What is in it
+
+11 maps in 5 cups (six city districts, three rainforest maps with dinosaurs, Sky Land, and the 5 km Zero Line Express), 42 cars, 40 drivers, 36 bolt-on parts, a shop with daily deals and rolls, and Nightmare duels for the legendary cars. See `brief.md` for the full design record.
+
+## How it is made
+
+Plain JavaScript with three.js (`vendor/three.js`). Every tuning value is in `config.js`. Blender scripts in `blender/` model the city, rainforest and Sky Land kits, the dinosaurs and the car parts, and export them into `assets/*.js`. The painted art and two legendary cars come from Higgsfield. `assets/provenance.yaml` lists where each asset came from.
