@@ -203,7 +203,7 @@ const GFX = {
       m.shield.visible = k.shieldT > 0; if (m.shield.visible) m.shield.rotation.y = time * 1.6;
       m.aura.visible = k.hardT > 0; if (m.aura.visible) m.aura.material.color.setHSL((time * 1.4) % 1, 1, 0.62);
       m.glowMat.opacity = 0.26 + (boosted ? 0.4 : 0) + (k.drift ? 0.12 * k.tier : 0);
-      m.group.visible = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0);
+      m.group.visible = k._vis = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0);
       if (k !== R.focus && !R.demo && (x - lerp(R.cam.px, R.cam.x, alpha)) ** 2 + (z - lerp(R.cam.pz, R.cam.z, alpha)) ** 2 < 14) m.group.visible = false; // a rival sitting on the camera would block the view
     }
     if (R.ghost) {
@@ -238,13 +238,26 @@ const GFX = {
         else sp.forEach((s, q) => { s.rotation.y = time * (22 + q) * (h.look === 'sentry' ? 0.3 : 1); });
       });
     }
-    const c = R.cam, cam = this.camera, sh = c.shake * (REDUCED_MOTION ? 0.2 : 1);
-    cam.position.set(lerp(c.px, c.x, alpha) + (vr() - 0.5) * sh, lerp(c.py, c.y, alpha) + (vr() - 0.5) * sh, lerp(c.pz, c.z, alpha) + (vr() - 0.5) * sh);
-    cam.lookAt(lerp(c.plx, c.lx, alpha), lerp(c.ply, c.ly, alpha), lerp(c.plz, c.lz, alpha));
-    const fov = lerp(c.pfov, c.fov, alpha); if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    const f = R.focus; this.light.position.set(lerp(f.px, f.x, alpha), f.y + 0.45, lerp(f.pz, f.z, alpha));
-    if (this.tw) this.tw.update(time, cam.position, { phase: R.phase, phaseT: R.phaseT, tunnel: T.inTunnel(R.focus.seg), demo: R.demo });
-    FX.sync(); this.render(this.world, cam);
+    const setView = (c, f, cam, aspect) => { // one camera: where it is, what it looks at, and the scene around it
+      const sh = c.shake * (REDUCED_MOTION ? 0.2 : 1);
+      cam.position.set(lerp(c.px, c.x, alpha) + (vr() - 0.5) * sh, lerp(c.py, c.y, alpha) + (vr() - 0.5) * sh, lerp(c.pz, c.z, alpha) + (vr() - 0.5) * sh);
+      cam.lookAt(lerp(c.plx, c.lx, alpha), lerp(c.ply, c.ly, alpha), lerp(c.plz, c.lz, alpha));
+      const fov = lerp(c.pfov, c.fov, alpha); if (Math.abs(fov - cam.fov) > 0.01 || Math.abs(cam.aspect - aspect) > 1e-4) { cam.fov = fov; cam.aspect = aspect; cam.updateProjectionMatrix(); }
+      this.light.position.set(lerp(f.px, f.x, alpha), f.y + 0.45, lerp(f.pz, f.z, alpha));
+      if (this.tw) this.tw.update(time, cam.position, { phase: R.phase, phaseT: R.phaseT, tunnel: T.inTunnel(f.seg), demo: R.demo });
+    };
+    FX.sync();
+    if (!R.split) { setView(R.cam, R.focus, this.camera, this.w / this.h); this.render(this.world, this.camera); return; }
+    // Two players: the top half follows player 1, the bottom half player 2. No glow pass: it works on the whole frame.
+    const r = this.renderer, w = this.w, hh = this.h / 2, cam2 = this.camera2 || (this.camera2 = new THREE.PerspectiveCamera(62, 1, 0.3, 3200));
+    r.setScissorTest(true);
+    for (const [c, f, cam, y] of [[R.cam, R.player, this.camera, hh], [R.cam2, R.player2, cam2, 0]]) {
+      const cx = lerp(c.px, c.x, alpha), cz = lerp(c.pz, c.z, alpha);
+      for (const k of R.karts) k.mesh.group.visible = k._vis !== false && !(k !== f && (lerp(k.px, k.x, alpha) - cx) ** 2 + (lerp(k.pz, k.z, alpha) - cz) ** 2 < 14); // a car on this camera would block the view
+      setView(c, f, cam, w / hh); r.setViewport(0, y, w, hh); r.setScissor(0, y, w, hh); r.render(this.world, cam);
+    }
+    r.setScissorTest(false); r.setViewport(0, 0, w, this.h);
+    if (Math.abs(this.camera.aspect - w / this.h) > 1e-4) { this.camera.aspect = w / this.h; this.camera.updateProjectionMatrix(); }
   },
 
   // ---- The showroom: one kart on a turntable ----

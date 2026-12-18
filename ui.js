@@ -14,6 +14,27 @@ const UI = { focus: {}, tap: null, tab: 0, page: {}, code: '', codeMsg: '', code
 function touchActive() { return SAVE.opts.touch === 'on' || (SAVE.opts.touch === 'auto' && TOUCH.seen); }
 function touchLayout() { return { drift: { x: W - 112, y: H - 128, r: 66 }, boost: { x: W - 252, y: H - 86, r: 48 }, item: { x: W - 234, y: H - 208, r: 46 }, brake: { x: W - 96, y: H - 270, r: 42 }, pause: { x: 20, y: 146, w: 62, h: 46 } }; }
 
+// Split screen: player 1 has the left of the keyboard (WASD, Space drift, Left Shift boost, E item, Q look,
+// R reset), player 2 the right (arrows, Right Ctrl or / drift, Right Shift boost, Enter or . item, , look,
+// ' reset). Two controllers: one each. One controller: player 2's, player 1 keeps the keyboard.
+const IN1 = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, look: false, reset: false, analog: false }, IN2 = Object.assign({}, IN1);
+const PADS2 = [{ prev: [] }, { prev: [] }];
+function padHands(gp, st) {
+  const b = i => { const q = gp.buttons[i]; return q ? Math.max(q.value || 0, q.pressed ? 1 : 0) : 0; }, edge = i => b(i) > 0.5 && !(st.prev[i] > 0.5);
+  const raw = gp.axes[0] || 0, ax = Math.abs(raw) < 0.14 ? 0 : Math.sign(raw) * Math.pow((Math.abs(raw) - 0.14) / 0.86, 1.3), dx = (b(15) > 0.5 ? 1 : 0) - (b(14) > 0.5 ? 1 : 0);
+  const o = { steer: clamp(ax + dx, -1, 1), analog: !!ax && !dx, accel: b(7), brake: b(6), drift: b(5) > 0.5 || b(0) > 0.5, boost: b(1) > 0.5, item: edge(2) || edge(4), look: b(3) > 0.5, reset: edge(8) };
+  for (let i = 0; i < 17; i++) st.prev[i] = b(i); return o;
+}
+function readSplit() {
+  const kd = c => down.has(c), kp = c => hit.has(c);
+  const k1 = { steer: (kd('KeyD') ? 1 : 0) - (kd('KeyA') ? 1 : 0), accel: kd('KeyW') ? 1 : 0, brake: kd('KeyS') ? 1 : 0, drift: kd('Space'), boost: kd('ShiftLeft') || kd('KeyX'), item: kp('KeyE') || kp('KeyF'), look: kd('KeyQ'), reset: kp('KeyR'), analog: false };
+  const k2 = { steer: (kd('ArrowRight') ? 1 : 0) - (kd('ArrowLeft') ? 1 : 0), accel: kd('ArrowUp') ? 1 : 0, brake: kd('ArrowDown') ? 1 : 0, drift: kd('ControlRight') || kd('Slash') || kd('Numpad0'), boost: kd('ShiftRight') || kd('Numpad1'), item: kp('Enter') || kp('NumpadEnter') || kp('Period') || kp('Numpad2'), look: kd('Comma'), reset: kp('Quote') || kp('Numpad3'), analog: false };
+  let pads = []; try { pads = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(p => p && p.connected && p.buttons.length >= 16); } catch (e) { pads = []; }
+  const merge = (k, g) => { if (!g) return k; return { steer: g.steer || k.steer, analog: g.steer ? g.analog : false, accel: Math.max(k.accel, g.accel), brake: Math.max(k.brake, g.brake), drift: k.drift || g.drift, boost: k.boost || g.boost, item: k.item || g.item, look: k.look || g.look, reset: k.reset || g.reset }; };
+  const g1 = pads.length >= 2 ? padHands(pads[0], PADS2[0]) : null, g2 = pads.length >= 2 ? padHands(pads[1], PADS2[1]) : pads.length === 1 ? padHands(pads[0], PADS2[1]) : null;
+  Object.assign(IN1, merge(k1, g1)); Object.assign(IN2, merge(k2, g2));
+}
+
 // Boost is Shift or X: Windows offers Sticky Keys after five taps of Shift, which can take the keys mid-race.
 function readInput(dt) {
   const kd = c => down.has(c), kp = c => hit.has(c);
@@ -50,6 +71,7 @@ function readInput(dt) {
   IN.steer = steer; IN.accel = accel; IN.brake = brake; IN.drift = drift; IN.boost = boost; IN.item = item; IN.look = look; IN.reset = reset; IN.pause = pause; IN.analog = analog;
   IN.up = up; IN.down = dn; IN.left = lf; IN.right = rt; IN.ok = ok; IN.back = back; IN.tabL = tabL; IN.tabR = tabR; IN.digit = digit;
   UI.t += dt; if (UI.toast) { UI.toast.t -= dt; if (UI.toast.t <= 0) UI.toast = null; }
+  if (R && R.split) readSplit();
 }
 
 function logical(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
@@ -186,6 +208,17 @@ function hintLine() {
 }
 
 // ---- The race HUD -------------------------------------------------------------------------
+// Split screen: the whole HUD drawn at half size in each half, as if each half were a full screen twice
+// as wide; a bar between them names the players.
+function drawSplitHUD() {
+  const keepW = W, keepP = R.player;
+  for (const [p, y] of [[R.player, 0], [R.player2, H / 2]]) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y, keepW, H / 2); ctx.clip(); ctx.translate(0, y); ctx.scale(0.5, 0.5);
+    W = keepW * 2; R.player = p; try { drawHUD(); } finally { W = keepW; R.player = keepP; ctx.restore(); }
+  }
+  ctx.fillStyle = 'rgba(4,5,12,0.92)'; ctx.fillRect(0, H / 2 - 3, W, 6); ctx.fillStyle = COL.cyan; ctx.fillRect(0, H / 2 - 1, W, 2);
+  for (const [t, x, c] of [['P1  ▲', W / 2 - 260, COL.cyan], ['▼  P2', W / 2 + 260, '#ff2bd6']]) { ctx.fillStyle = 'rgba(4,5,12,0.95)'; ctx.fillRect(x - 38, H / 2 - 10, 76, 20); label(t, x, H / 2 + 1, 14, c, 'center', 'italic 900'); }
+}
 function drawHUD() {
   const p = R.player, T = R.T; if (!p) return;
   const boosted = p.boostT > 0 || p.burning || p.hardT > 0;
@@ -226,7 +259,7 @@ function drawHUD() {
   chipIcon(bx - 126, by + 2, 12); label(String(p.credits), bx - 106, by + 3, 26, '#ffd98a', 'left', '800');
 
   // Messages.
-  R.msgs.forEach((m, i) => { ctx.globalAlpha = clamp(m.t * 3, 0, 1); label(m.text, W / 2, 196 + i * 40, 30, m.color, 'center', 'italic 900', m.color); ctx.globalAlpha = 1; });
+  R.msgs.filter(m => !m.owner || m.owner === R.player).forEach((m, i) => { ctx.globalAlpha = clamp(m.t * 3, 0, 1); label(m.text, W / 2, 196 + i * 40, 30, m.color, 'center', 'italic 900', m.color); ctx.globalAlpha = 1; });
   if (p.wrongT > 1 && Math.floor(R.clock * 4) % 2 === 0) label('WRONG WAY', W / 2, 330, 54, '#ff4a66', 'center', 'italic 900', '#ff0030');
   if (R.phase === 'intro') { panel(W / 2 - 330, H - 250, 660, 112, hexCss(R.def.theme.neonL)); label(R.def.name, W / 2, H - 212, 48, COL.text, 'center', 'italic 900', hexCss(R.def.theme.neonL)); label(R.def.tag, W / 2, H - 166, 19, COL.dim, 'center', '600'); }
   if (R.phase === 'count') { const n = 3 - Math.floor(R.phaseT), f = R.phaseT % 1; ctx.globalAlpha = 1 - f * 0.6; label(String(Math.max(1, n)), W / 2, 300, 170 + f * 60, n === 1 ? COL.amber : COL.text, 'center', 'italic 900', COL.mag); ctx.globalAlpha = 1; }
@@ -328,6 +361,7 @@ function openSetup(mode) { UI.setup.mode = mode; if (mode === 'gp') { UI.focus.s
 function setupBack() { if (UI.setup.mode === 'gp') toMenu(); else { UI.mapsFrom = 'menu'; UI.focus.maps = 1 + UI.setup.track; scene = 'maps'; } }
 function cyc(key, d, n) { UI.setup[key] = (UI.setup[key] + d + n) % n; }
 function cycOwned(kind, d) { const own = POOL[kind].filter(q => owned(kind, q.id)), key = kind === 'kart' ? 'kart' : 'hero', i = own.findIndex(q => q.id === SAVE[key]); SAVE[key] = own[(i + d + own.length) % own.length].id; storeSave(); }
+function cycP2(kind, d) { const own = POOL[kind].filter(q => owned(kind, q.id)), cur = p2Pick()[kind === 'kart' ? 'kartId' : 'heroId'], i = own.findIndex(q => q.id === cur); SAVE[kind === 'kart' ? 'p2kart' : 'p2hero'] = own[(i + d + own.length) % own.length].id; storeSave(); }
 function setupLock() { const s = UI.setup; if (!classOpen(s.cls)) return CLASSES[s.cls].name + ' CLASS OPENS AT ' + CLASSES[s.cls].needWins + ' WINS'; if (s.mode === 'gp') return cupOpen(s.cup) ? '' : cupLockText(CUPS[s.cup]); return trackLock(s.track); }
 function setupItems() {
   const s = UI.setup, x = 56, w = 500, lock = setupLock(), kd = defOf('kart', SAVE.kart), hd = heroOf(SAVE.hero);
@@ -335,8 +369,9 @@ function setupItems() {
     { x, y: 126, w, h: 54, label: 'CLASS', value: CLASSES[s.cls].name, locked: !classOpen(s.cls), left: () => cyc('cls', -1, CLASSES.length), right: () => cyc('cls', 1, CLASSES.length) },
     s.mode === 'gp' ? { x, y: 188, w, h: 54, label: 'CUP', value: CUPS[s.cup].name, locked: !cupOpen(s.cup), left: () => cyc('cup', -1, CUPS.length), right: () => cyc('cup', 1, CUPS.length) }
       : { x, y: 188, w, h: 54, label: 'MAP', value: TRACKS[s.track].name, size: 20, locked: !trackOpen(s.track), left: () => cyc('track', -1, TRACKS.length), right: () => cyc('track', 1, TRACKS.length), ok: () => openMaps('setup') },
-    { x, y: 250, w, h: 54, label: 'CAR', value: kd.name, left: () => cycOwned('kart', -1), right: () => cycOwned('kart', 1) },
-    { x, y: 312, w, h: 54, label: 'DRIVER', value: hd.name, left: () => cycOwned('hero', -1), right: () => cycOwned('hero', 1) },
+    { x, y: 250, w, h: 54, label: s.mode === 'versus' ? 'P1 CAR' : 'CAR', value: kd.name, left: () => cycOwned('kart', -1), right: () => cycOwned('kart', 1) },
+    { x, y: 312, w, h: 54, label: s.mode === 'versus' ? 'P1 DRIVER' : 'DRIVER', value: hd.name, left: () => cycOwned('hero', -1), right: () => cycOwned('hero', 1) },
+    ...(s.mode === 'versus' ? [{ x, y: 374, w, h: 54, label: 'P2 CAR', value: defOf('kart', p2Pick().kartId).name, left: () => cycP2('kart', -1), right: () => cycP2('kart', 1) }, { x, y: 436, w, h: 54, label: 'P2 DRIVER', value: heroOf(p2Pick().heroId).name, left: () => cycP2('hero', -1), right: () => cycP2('hero', 1) }] : []),
     { x, y: 520, w, h: 66, label: lock ? 'LOCKED' : 'START', center: true, size: 32, primary: true, locked: !!lock, ok: () => { if (lock) { sfx('deny'); toast(lock, true); } else { sfx('ok'); startRace(s.mode, s.cls, s.mode === 'gp' ? s.cup : s.track); } } }];
 }
 
@@ -438,6 +473,33 @@ function graphicsItems() {
     { x, y: y0 + dy * 8, w, h, label: 'FPS COUNTER', value: g.fps ? 'ON' : 'OFF', size: 20, left: () => gfxSet(Object.assign({}, g, { fps: !g.fps })), right: () => gfxSet(Object.assign({}, g, { fps: !g.fps })) }];
 }
 
+// The career ladder: every event in order, each opening when the one before is won.
+function careerItems() {
+  const items = [backItem(toMenu)], L = careerList();
+  L.forEach((q, i) => items.push({ x: 56, y: 92 + i * 44, w: 600, h: 40, cq: q, ok: () => { if (careerOpen(q.ti, q.ei)) { sfx('ok'); startCareer(q.ti, q.ei); } else { sfx('deny'); toast('WIN THE EVENT BEFORE IT FIRST', true); } },
+    draw(it, f) {
+      const open = careerOpen(q.ti, q.ei), done = !!SAVE.career.done[q.key], ev = q.ev, T0 = TRACKS[ev.track];
+      cutPath(it.x, it.y, it.w, it.h, 8); ctx.fillStyle = f ? 'rgba(18,70,110,0.95)' : COL.panel; ctx.fill(); ctx.lineWidth = f ? 2.5 : 1.2; ctx.strokeStyle = f ? COL.cyan : done ? 'rgba(125,255,90,0.6)' : 'rgba(120,160,230,0.45)'; ctx.stroke();
+      label(q.ei === 0 ? q.t.name : '', it.x + 14, it.y + 21, 13, COL.amber, 'left', '900'); label(String(i + 1), it.x + 118, it.y + 21, 18, open ? COL.text : '#7c8bb0', 'right', 'italic 900');
+      label(T0.name, it.x + 132, it.y + 21, 17, open ? COL.text : '#7c8bb0', 'left', '800'); label(ev.type === 'ta' ? 'TIME ATTACK' : ev.type === 'rival' ? 'RIVAL: ' + ev.rivals.map(id => RIVALS[id].name).join(' ') : ev.type === 'boss' ? 'THE FINAL' : 'RACE', it.x + 340, it.y + 21, 14, ev.type === 'boss' ? '#ffd24a' : ev.type === 'rival' ? RIVALS[ev.rivals[0]].color : COL.dim, 'left', '800');
+      label(done ? 'WON' : open ? 'OPEN' : 'LOCKED', it.x + it.w - 14, it.y + 21, 14, done ? COL.green : open ? '#ffd98a' : '#7c8bb0', 'right', '800');
+    } }));
+  return items;
+}
+function drawCareerSide(q) { // the event in focus: its map, its goal, its rival and the score between you
+  const px = 690, pw = W - px - 40, ev = q.ev; panel(px, 92, pw, 560);
+  label(q.t.name + '  ' + CLASSES[q.t.cls].name, px + 24, 122, 16, COL.amber, 'left', '900'); label(TRACKS[ev.track].name, px + 24, 156, 30, COL.text, 'left', 'italic 900');
+  drawMini(ev.track, px + pw - 150, 104, 120); label(careerGoal(ev), px + 24, 198, 18, COL.cyan, 'left', '800');
+  label('REWARD  ' + Math.round(ev.reward * tune.payout_scale) + ' CR' + (SAVE.career.done[q.key] ? '  (WON)' : ''), px + 24, 228, 16, '#ffd98a', 'left', '800');
+  const rv = ev.rivals ? RIVALS[ev.rivals[ev.rivals.length - 1]] : null;
+  if (rv) { const rec = SAVE.career.rec[rv.id] || [0, 0], hd = HEROES.find(h => h.id === rv.heroId) || HEROES[0];
+    heroFace('hero:' + hd.id, hd.look, px + 24, 262, 84, rv.color); label(rv.name, px + 124, 282, 26, rv.color, 'left', 'italic 900', rv.color); label(defOf('kart', rv.car).name, px + 124, 312, 15, COL.dim, 'left', '800');
+    label('YOU ' + rec[0] + '  :  ' + rec[1] + ' ' + rv.name, px + 124, 338, 18, COL.text, 'left', '800'); wrapText('"' + rivalLine(rv) + '"', px + 24, 382, pw - 48, 18, '#e8d8ff', 24); }
+  else wrapText(ev.type === 'ta' ? 'No rivals: three Nitro Cells and the clock. Set one lap under the target.' : 'Seven bots and items. Finish high enough.', px + 24, 290, pw - 48, 17, COL.dim, 22);
+  const t = q.t, pr = t.prize, won = t.events.every((e, i) => SAVE.career.done[q.ti + '.' + i]);
+  label('TIER PRIZE: ' + (pr.id ? defOf(pr.kind, pr.id).name + ' (DRIVER)' : 'A ' + pr.rarity.toUpperCase() + ' ' + (pr.kind === 'kart' ? 'CAR' : 'DRIVER')) + (won ? '  WON' : ''), px + 24, 618, 15, won ? COL.green : COL.text, 'left', '800');
+}
+
 // The shop: daily deals bought outright, and the three lotteries.
 const LOT = { kind: 'kart', reveal: null, tab: 0 };
 const LOT_KINDS = ['kart', 'hero', 'part'], SHOP_TABS = ['DAILY DEALS', 'CAR ROLLS', 'DRIVER ROLLS', 'PART ROLLS'], KIND_NAME = { kart: 'CAR', hero: 'DRIVER', part: 'PART' };
@@ -486,7 +548,9 @@ function drawCard(r, x, y, w, h, t) { // one roll's result, flipping in
 
 const MODES = [
   ['GRAND PRIX', 'Three races for points against seven bots. Finish on the podium for a trophy and a bonus.', () => openSetup('gp')],
+  ['CAREER', 'Thirteen events across all eleven maps: races, time attacks, three rivals who keep score, and a final.', () => openCareer()],
   ['QUICK RACE', 'Pick any open map from the map select and race it once, with items and all seven bots.', () => openSetup('quick')],
+  ['2 PLAYERS', 'Split screen: two of you on one screen, keyboard halves or two controllers, against six bots.', () => openSetup('versus')],
   ['TIME TRIAL', 'Pick a map. No rivals: three Nitro Cells, the clock, and the ghost of your best lap.', () => openSetup('tt')],
   ['NIGHTMARE', 'One-on-one duels with the Nightmare drivers. Beat one and its legendary car is yours.', () => { UI.focus.nightmare = 1; sfx('ok'); scene = 'nightmare'; }],
   ['GARAGE', 'Your cars, drivers and parts. Upgrades, paint and codes are in here too.', () => { UI.focus.garage = 1; UI.tab = 0; sfx('ok'); scene = 'garage'; }],
@@ -503,7 +567,8 @@ function dealsStrip(it, f) { // the home screen's window onto today's deals
     label(d.name, cx + 10, y + 52, d.name.length > 12 ? 12 : 14, COL.text, 'left', '800'); label(owned(q.kind, q.id) ? 'OWNED' : price(q.price) + ' CR', cx + 10, y + 72, 13, '#ffd98a', 'left', '700'); label(KIND_NAME[q.kind], cx + cw - 8, y + 72, 12, R0.color, 'right', '700'); });
 }
 function menuItems() {
-  const items = MODES.map((m, i) => ({ x: 56, y: 124 + i * 62, w: 350, h: 54, label: m[0], size: 23, icon: i, ok: m[2] }));
+  const icons = { 'GRAND PRIX': 0, 'QUICK RACE': 1, '2 PLAYERS': 1, 'TIME TRIAL': 2, CAREER: 0, NIGHTMARE: 3, GARAGE: 4, SHOP: 5, OPTIONS: 6 }, step = MODES.length > 7 ? 54 : 62;
+  const items = MODES.map((m, i) => ({ x: 56, y: 116 + i * step, w: 350, h: step - 7, label: m[0], size: 22, icon: icons[m[0]] != null ? icons[m[0]] : 6, ok: m[2] }));
   items.push({ x: 430, y: H - 134, w: W - 430 - 56, h: 98, deals: true, draw: dealsStrip, ok: () => openShop(0) });
   return items;
 }
@@ -569,7 +634,7 @@ const SCREENS = {
     draw() {
       const items = mapItems(), f = clamp(UI.focus.maps == null ? 1 : UI.focus.maps, 0, items.length - 1), s = UI.setup, t = f > 0 ? items[f].t : s.track, d = TRACKS[t], fa = mapFacts(t), so = showOpts(), key = d.id + ':' + s.cls, lock = trackLock(t);
       GFX.drawShow(so.kart, so.paint, UI.t, -2.3, so.opts); ctx.fillStyle = 'rgba(3,4,12,0.78)'; ctx.fillRect(0, 0, W, H);
-      heading('MAP SELECT'); label(s.mode === 'tt' ? 'TIME TRIAL' : 'QUICK RACE', 470, 52, 18, COL.cyan, 'left', '800'); wallet(W - 40, 30);
+      heading('MAP SELECT'); label(s.mode === 'tt' ? 'TIME TRIAL' : s.mode === 'versus' ? '2 PLAYERS' : 'QUICK RACE', 470, 52, 18, COL.cyan, 'left', '800'); wallet(W - 40, 30);
       menuDraw('maps', items);
       panel(56, 508, W - 112, 160, d.mega ? COL.amber : null);
       label(d.name, 80, 540, 30, COL.text, 'left', 'italic 900', hexCss(d.theme.neonR)); label((fa.cup ? fa.cup.name + '     ' : '') + fa.km + '     ' + (d.mega ? d.sections + ' SECTIONS, ONE WAY' : tune.laps + ' LAPS'), 80, 572, 15, COL.amber, 'left', '800');
@@ -585,10 +650,14 @@ const SCREENS = {
     update() { menuUpdate('setup', setupItems(), setupBack); },
     draw() {
       const s = UI.setup, kd = defOf('kart', SAVE.kart), hd = heroOf(SAVE.hero), so = showOpts();
-      GFX.drawShow(so.kart, so.paint, UI.t, -2.3, so.opts); heading(s.mode === 'gp' ? 'GRAND PRIX' : s.mode === 'tt' ? 'TIME TRIAL' : 'QUICK RACE'); wallet(W - 40, 30);
+      GFX.drawShow(so.kart, so.paint, UI.t, -2.3, so.opts); heading(s.mode === 'gp' ? 'GRAND PRIX' : s.mode === 'tt' ? 'TIME TRIAL' : s.mode === 'versus' ? '2 PLAYERS' : 'QUICK RACE'); wallet(W - 40, 30);
       menuDraw('setup', setupItems());
+      if (s.mode === 'versus') { // the rows below DRIVER are player 2's; the controls go under START instead of the stats
+        label('P1: WASD   SPACE DRIFT   LEFT SHIFT BOOST   E ITEM', 306, 612, 15, COL.cyan, 'center', '700'); label('P2: ARROWS   RIGHT CTRL DRIFT   RIGHT SHIFT BOOST   ENTER ITEM', 306, 636, 15, '#ff7ae0', 'center', '700'); label('TWO CONTROLLERS: ONE EACH.  ONE CONTROLLER: PLAYER 2', 306, 660, 13, COL.dim, 'center', '700');
+      } else {
       panel(56, 376, 500, 132); statBars(kd, 76, 398, 250); label('LOAD ' + loadOf(kd.id) + '/' + kd.load, 76, 494, 14, COL.dim, 'left', '700');
       heroFace('hero:' + hd.id, hd.look, 350, 386, 38, RAR[hd.rarity].color); label(hd.name, 398, 404, 17, RAR[hd.rarity].color, 'left', '800'); fxPanel(hd.fx, 352, 436, 13, 19);
+      }
       const lock = setupLock(); if (lock) label(lock, 306, 606, 16, '#ffc2cc', 'center', '700');
       const px = W - 356; panel(px, H - 318, 316, 264);
       if (s.mode === 'gp') { label(CUPS[s.cup].name, px + 22, H - 288, 24, COL.amber, 'left', 'italic 900'); CUPS[s.cup].tracks.forEach((t, i) => { label((i + 1) + '  ' + TRACKS[t].name, px + 22, H - 244 + i * 34, 19, COL.text, 'left', '700'); }); wrapText(CUPS[s.cup].blurb, px + 22, H - 132, 272, 17, COL.dim, 22); const tr = SAVE.trophies[CUPS[s.cup].id + ':' + CLASSES[s.cls].id]; if (tr) trophy(px + 262, H - 110, 0.36, tr); }
@@ -675,6 +744,12 @@ const SCREENS = {
       hintLine(); drawToast();
     },
   },
+  career: {
+    update() { menuUpdate('career', careerItems(), toMenu); },
+    draw() { const so = showOpts(); GFX.drawShow(so.kart, so.paint, UI.t, 0, so.opts); dim(0.72); heading('CAREER'); wallet(W - 40, 30); const items = careerItems(); menuDraw('career', items); const f = items[clamp(UI.focus.career || 1, 1, items.length - 1)]; if (f.cq) drawCareerSide(f.cq); hintLine(); drawToast(); },
+  },
+  replay: { update(dt) { replayUpdate(dt); }, draw() { replayDraw(); drawToast(); } },
+  photo: { update(dt) { photoUpdate(dt); }, draw() { photoDraw(); drawToast(); } },
   graphics: {
     update() { menuUpdate('graphics', graphicsItems(), () => { UI.focus.options = 3; scene = 'options'; }); },
     draw() { const so = showOpts(); GFX.drawShow(so.kart, so.paint, UI.t, 0, so.opts); dim(0.66); heading('GRAPHICS'); menuDraw('graphics', graphicsItems()); label(GS.preset === 'auto' ? 'AUTO LOWERS THE RESOLUTION WHEN A RACE RUNS SLOW, AND RAISES IT AGAIN' : 'SCENERY, ROAD DETAIL, LAMPS, DISTANCE AND RAIN TAKE EFFECT ON THE NEXT MAP', W / 2, 600, 16, COL.dim, 'center', '600'); hintLine(); },
@@ -685,15 +760,17 @@ const SCREENS = {
   },
   play: {
     update(dt) { if (IN.pause && R.phase !== 'done') { UI.focus.pause = 0; sfx('back'); scene = 'pause'; return; } raceStep(dt); },
-    draw() { GFX.drawRace(R, ALPHA, R.clock); drawHUD(); },
+    draw() { GFX.drawRace(R, ALPHA, R.clock); if (R.split) drawSplitHUD(); else drawHUD(); },
   },
   pause: {
-    items() { const x = W / 2 - 210; return [{ x, y: 270, w: 420, h: 62, label: 'RESUME', center: true, ok: () => { sfx('ok'); scene = 'play'; } }, { x, y: 344, w: 420, h: 62, label: 'RESTART RACE', center: true, ok: () => { sfx('ok'); newRace(R.cfg); scene = 'play'; } }, { x, y: 418, w: 420, h: 62, label: 'QUIT TO MENU', center: true, ok: () => { sfx('back'); toMenu(); } }]; },
+    items() { const x = W / 2 - 210; return [{ x, y: 250, w: 420, h: 58, label: 'RESUME', center: true, ok: () => { sfx('ok'); scene = 'play'; } }, { x, y: 316, w: 420, h: 58, label: 'PHOTO MODE', center: true, ok: () => openPhoto('pause') }, { x, y: 382, w: 420, h: 58, label: 'RESTART RACE', center: true, ok: () => { sfx('ok'); newRace(R.cfg); scene = 'play'; } }, { x, y: 448, w: 420, h: 58, label: 'QUIT TO MENU', center: true, ok: () => { sfx('back'); toMenu(); } }]; },
     update() { if (IN.pause) { sfx('ok'); scene = 'play'; return; } menuUpdate('pause', SCREENS.pause.items(), null); },
     draw() { GFX.drawRace(R, 1, R.clock); dim(0.6); label('PAUSED', W / 2, 190, 76, COL.text, 'center', 'italic 900', COL.cyan); menuDraw('pause', SCREENS.pause.items()); hintLine(); },
   },
   results: {
-    items() { const x = W - 396; if (GP) return [{ x, y: H - 130, w: 340, h: 66, label: GP.done ? 'TO THE PODIUM' : 'NEXT RACE', center: true, primary: true, ok: () => { sfx('ok'); resultsContinue(false); } }]; return [{ x, y: H - 200, w: 340, h: 62, label: R.duel ? 'DUEL AGAIN' : 'RACE AGAIN', center: true, primary: true, ok: () => { sfx('ok'); resultsContinue(true); } }, { x, y: H - 126, w: 340, h: 62, label: 'MENU', center: true, ok: () => { sfx('back'); resultsContinue(false); } }]; },
+    items() { const b = SCREENS.results.itemsBase(); return replayReady() ? b.concat([{ x: 56, y: H - 94, w: 280, h: 54, label: 'WATCH REPLAY', center: true, size: 20, ok: () => openReplay() }]) : b; }, // the race again, from the trackside
+    itemsBase() { const x = W - 396; if (GP) return [{ x, y: H - 130, w: 340, h: 66, label: GP.done ? 'TO THE PODIUM' : 'NEXT RACE', center: true, primary: true, ok: () => { sfx('ok'); resultsContinue(false); } }]; if (R.cfg.career) return [{ x, y: H - 200, w: 340, h: 62, label: R.results && R.results.career && R.results.career.passed ? 'RACE AGAIN' : 'TRY AGAIN', center: true, primary: !(R.results && R.results.career && R.results.career.passed), ok: () => { sfx('ok'); resultsContinue(true); } }, { x, y: H - 126, w: 340, h: 62, label: 'CAREER', center: true, primary: !!(R.results && R.results.career && R.results.career.passed), ok: () => { sfx('ok'); resultsContinue(false); } }];
+      return [{ x, y: H - 200, w: 340, h: 62, label: R.duel ? 'DUEL AGAIN' : 'RACE AGAIN', center: true, primary: true, ok: () => { sfx('ok'); resultsContinue(true); } }, { x, y: H - 126, w: 340, h: 62, label: 'MENU', center: true, ok: () => { sfx('back'); resultsContinue(false); } }]; },
     update(dt) { raceStep(dt); menuUpdate('results', SCREENS.results.items(), null); },
     draw() {
       GFX.drawRace(R, ALPHA, R.clock); dim(0.66); const res = R.results; if (!res) return;
@@ -709,10 +786,14 @@ const SCREENS = {
       if (res.prizeCar) { panel(tx, 250, tw, 120, RAR.legendary.color); label('LEGENDARY CAR WON', tx + tw / 2, 286, 26, RAR.legendary.color, 'center', 'italic 900', RAR.legendary.color); label(res.prizeCar + ' IS IN YOUR GARAGE', tx + tw / 2, 332, 24, COL.text, 'center', '800'); }
       else if (R.duel) { panel(tx, 250, tw, 90, res.won ? COL.green : '#ff2b4d'); label(res.won ? 'NIGHTMARE DEFEATED AGAIN' : 'THE NIGHTMARE HOLDS. TRY A FASTER CAR, DRIVER OR PARTS.', tx + tw / 2, 295, res.won ? 24 : 17, COL.text, 'center', '800'); }
       const px = W - 420; panel(px, 104, 388, GP ? 380 : 320);
-      label(R.tt ? 'TIME TRIAL' : ordinal(res.place) + ' PLACE', px + 24, 144, 40, res.place === 1 && !R.tt ? '#ffd24a' : COL.text, 'left', 'italic 900');
+      if (res.place2) { label(res.place < res.place2 ? 'PLAYER 1 WINS' : 'PLAYER 2 WINS', px + 24, 134, 34, res.place < res.place2 ? COL.cyan : '#ff2bd6', 'left', 'italic 900'); label('P1 ' + ordinal(res.place) + '   P2 ' + ordinal(res.place2), px + 24, 166, 18, COL.dim, 'left', '800'); } // split screen: the head-to-head first
+      else label(R.tt ? 'TIME TRIAL' : ordinal(res.place) + ' PLACE', px + 24, 144, 40, res.place === 1 && !R.tt ? '#ffd24a' : COL.text, 'left', 'italic 900');
       const line = (k, v, y, c) => { label(k, px + 24, y, 19, COL.dim, 'left', '700'); label(v, px + 364, y, 22, c || COL.text, 'right', '800'); };
       line('RACE TIME', fmtTime(res.time), 196); line(R.sections ? 'FASTEST SECTION' : 'BEST LAP', fmtTime(R.sections ? (res.lapTimes.length ? Math.min.apply(null, res.lapTimes) : 0) : res.bestLap), 232); line(R.tt ? 'RUN BONUS' : 'PRIZE', res.prize + ' CR', 276, '#ffd98a'); line('CHIPS COLLECTED', res.chips + ' CR', 312, '#ffd98a'); line('TOTAL', '+' + res.total + ' CR', 356, COL.green);
       if (res.bonus > 0) label('DRIVER AND PARTS: +' + res.bonus + '% CREDITS', px + 24, 388, 14, COL.green, 'left', '700');
+      if (res.career) { const c = res.career, cy = 432; panel(px, cy, 388, 76, c.passed ? COL.green : '#ff2b4d'); // the career verdict, and what the rival made of it
+        label(c.passed ? (c.first ? 'EVENT WON  +' + c.prize + ' CR' : 'EVENT WON AGAIN') : 'NOT THIS TIME: ' + c.goal, px + 194, cy + 22, c.passed ? 20 : 14, c.passed ? COL.green : '#ffc2cc', 'center', '900');
+        if (c.unlock) label('TIER PRIZE: ' + c.unlock, px + 194, cy + 52, 17, '#ffd24a', 'center', '800'); else if (c.who) label(c.who.name + ': "' + c.line + '"', px + 194, cy + 52, c.line.length > 34 ? 12 : 14, c.who.color, 'center', '700'); }
       if (res.unlocks && res.unlocks.length) wrapText('NOW OPEN: ' + res.unlocks.join(', '), px + 24, GP ? 420 : 410, 340, 15, '#d8ffcc', 19);
       menuDraw('results', SCREENS.results.items()); hintLine();
     },

@@ -33,6 +33,8 @@ After play: improve now (chose: map phases 4 and 5 together)
 
 After play: next (chose: graphics settings and speed)
 
+After play: improve (chose: split-screen 2 players); then: tese play, fix bug, carreerr mode, all
+
 **Pitch:** An eight-kart item racer through a rain-soaked neon megacity, where drifting charges your battery and credits buy the kart you win the next cup with.
 
 **Genre:** kart racer (racing sheet, kart feel)
@@ -82,6 +84,11 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] Light (map phase 5): six real lights moved each frame to the lamps nearest the camera, so cars brighten as they pass under; a shadow the shape of each car with darker spots under its tyres; baked shade at the foot of every wall, inside tunnels and under bridges
 - [x] A graphics screen under Options: AUTO, LOW, MEDIUM, HIGH and ULTRA presets, or each option on its own (resolution, glow, lamp lights, road detail, scenery, draw distance, rain and sparks), and an FPS counter; AUTO lowers the resolution in steps when a race runs below 50 frames a second, then the glow, and raises them again
 - [x] Faster drawing: each car's fixed parts, its wheels and its driver merged into one mesh per material; the scenery kit split into map squares that are skipped when out of view or too far for their size
+- [x] 2 PLAYERS: split-screen racing, top and bottom, against six bots: player 1 on WASD, player 2 on the arrows, or a controller each; each half has its own camera and HUD, messages go to the half they belong to, and the race waits for the second player
+- [x] CAREER: thirteen events across all eleven maps in five tiers (races, time attacks, rival races, a final): three rivals, Kira, Fang and Tempest, each in their own car, keep score against you and say so; Paragon waits in the final; each tier pays a car or driver
+- [x] Smarter rivals: a racing line out-in-out for every map, a leading bot covers a car closing from behind, drivers make human mistakes (running wide, braking late, a twitch), items used with intent (shields kept for missiles, mines on the apex, nitro to pass); all of it stronger by class
+- [x] Replays and photo mode: every race is recorded; WATCH REPLAY plays it back through trackside TV cameras, a chase camera or a helicopter, any car, at quarter to four times speed; PHOTO MODE in the pause menu (and the replay) flies a free camera and saves the view as a picture
+- [x] Test play: fixed the time-trial ghost (a race lap blocked it) and cars sinking into the barriers and tyre walls
 - [x] A map-select screen: every map as a card with its outline, length and what is on it
 - [x] 42 cars in five rarities (normal, rare, epic, mystical, legendary), each its own silhouette and stats on a 1-10 scale banded by rarity; legendaries hand-tuned, speed 9-10 and the highest carry limits (a bike, a van, a monster truck, a bulldozer, a zeppelin, a rocket sled, a three-headed hydra among the new twenty; two legendaries, Nimbus and Obsidian, modelled from pictures by Higgsfield image-to-3D and fitted in Blender); 7 bot rivals with catch-up, drawn from all forty
 - [x] 40 drivers in the same five rarities, each with its own effect and painted portrait (credits +15%, acceleration +20%, trick boost, no slowdown in rivers and the like)
@@ -139,6 +146,10 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - map improvement phase 3: the Sky Land kit and airship · in the slice
 - map improvement phases 4 and 5: track surfaces and lighting · in the slice
 - graphics settings and speed: presets, options, AUTO resolution, fewer draw calls · in the slice
+- split-screen 2 players · in the slice
+- career mode with rivals who remember you · in the slice
+- smarter, fairer rivals by class · in the slice
+- photo mode and replays · in the slice
 
 ## Keep
 -

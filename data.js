@@ -434,3 +434,31 @@ const TRACKS = [
     },
   },
 ];
+
+// ---- Career: thirteen events across all eleven maps, three rivals who keep score, and a final ----------
+// A rival is one of the drivers, in a car of their own, a little quicker than the bots of their class, and
+// they remember every race against you: what they say depends on the score between you.
+const RIVALS = {
+  kira: { id: 'kira', name: 'KIRA', heroId: 'kira', car: 'cobra', color: '#ff7ae0', parts: { rear: 'thrusters' },
+    meet: 'The house always wins. Let us see your numbers.', ahead: 'Same result as last time. Predictable.', behind: 'A lucky streak. I am auditing it.', beat: 'Fine. Write it down. It will not happen twice.', won: 'Paid in full. Thank you for playing.' },
+  fang: { id: 'fang', name: 'FANG', heroId: 'fang', car: 'scorpion', color: '#ff5a3c', parts: { front: 'spikeram' },
+    meet: 'Fresh meat on my streets.', ahead: 'Still breathing my exhaust?', behind: 'That was the last time. Count on it.', beat: 'You got lucky with the line. Next time I take it.', won: 'Told you. My streets.' },
+  tempest: { id: 'tempest', name: 'TEMPEST', heroId: 'tempest', car: 'phoenix', color: '#7ab8ff', parts: { top: 'scoop' },
+    meet: 'I do not race. I happen.', ahead: 'Forecast: you, losing.', behind: 'The storm comes back around.', beat: 'You outran weather. Remarkable.', won: 'Nobody outruns weather.' },
+  paragon: { id: 'paragon', name: 'PARAGON', heroId: 'paragon', car: 'singularity', color: '#ffd24a', boss: true, parts: { front: 'spikeram', rear: 'afterburner', top: 'crown' },
+    meet: 'Everyone who reached me thought they were ready.', ahead: 'Again? Then once more.', behind: 'You remember the way to the top. So do I.', beat: 'The crown is yours. Wear it well.', won: 'Not ready. Not yet.' },
+};
+// type: race (finish in the top place), rival (finish ahead of every rival named), ta (a lap under target
+// seconds, a time trial), boss (win, against the three rivals and Paragon). prize: given once a tier is all won.
+const CAREER = [
+  { name: 'ROOKIE', cls: 0, prize: { kind: 'kart', rarity: 'rare' }, events: [
+    { type: 'race', track: 0, place: 3, reward: 300 }, { type: 'rival', track: 1, rivals: ['kira'], reward: 400 }, { type: 'ta', track: 2, target: 36, reward: 350 }] },
+  { name: 'CONTENDER', cls: 0, prize: { kind: 'hero', rarity: 'epic' }, events: [
+    { type: 'race', track: 6, place: 3, reward: 450 }, { type: 'ta', track: 7, target: 44, reward: 450 }, { type: 'rival', track: 3, rivals: ['fang'], reward: 600 }] },
+  { name: 'PRO', cls: 1, prize: { kind: 'kart', rarity: 'epic' }, events: [
+    { type: 'race', track: 4, place: 2, reward: 700 }, { type: 'rival', track: 8, rivals: ['kira'], reward: 800 }, { type: 'ta', track: 10, target: 47, reward: 750 }] },
+  { name: 'ELITE', cls: 2, prize: { kind: 'kart', rarity: 'mystical' }, events: [
+    { type: 'race', track: 5, place: 1, reward: 1100 }, { type: 'rival', track: 9, rivals: ['tempest'], reward: 1300 }, { type: 'rival', track: 0, rivals: ['fang'], reward: 1200 }] },
+  { name: 'FINAL', cls: 2, prize: { kind: 'hero', id: 'paragon' }, events: [
+    { type: 'boss', track: 2, rivals: ['kira', 'fang', 'tempest', 'paragon'], reward: 5000 }] },
+];

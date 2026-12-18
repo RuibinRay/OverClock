@@ -35,6 +35,7 @@
 <script src="race.js"></script>
 <script src="meta.js"></script>
 <script src="ui.js"></script>
+<script src="replay.js"></script>
 <script>
 'use strict';
 // The one-shot's starter: the fixed step, the clock hook, window.game and the play and figures
@@ -116,7 +117,7 @@ function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune
 addEventListener('tune', () => { setMuted(muted); sndVolumes(); }); // the tweak panel (an add-on), when added, moved a value: the volume follows
 function audioFrame() { // sound follows the screen; nothing in the race depends on it
   if (!SND.ready) return;
-  const inRace = R && !R.demo && (scene === 'play' || scene === 'pause' || scene === 'results' || scene === 'cup'), p = R && R.player;
+  const inRace = R && !R.demo && (scene === 'play' || scene === 'pause' || scene === 'results' || scene === 'cup' || scene === 'replay' || scene === 'photo'), p = R && R.player;
   musicPlay(inRace ? R.def.theme.music : MENU_SONG); SND.duck = scene === 'pause' ? 0.35 : 1; sndVolumes(); musicTick();
   const live = scene === 'play' && p && R.phase !== 'intro', grid = live && R.phase === 'count';
   engineSet(live, p ? (grid ? p.rev * 0.45 : clamp(Math.abs(p.v) / (p.stats.vmax * 1.3), 0, 1)) : 0, live ? IN.accel : 0, !!(p && p.drift), !!(p && (p.boostT > 0 || p.burning)));
@@ -141,6 +142,9 @@ const scenes = {
   garage: { update(dt) { SCREENS.garage.update(dt); }, draw() { SCREENS.garage.draw(); } },
   options: { update(dt) { SCREENS.options.update(dt); }, draw() { SCREENS.options.draw(); } },
   graphics: { update(dt) { SCREENS.graphics.update(dt); }, draw() { SCREENS.graphics.draw(); } },
+  career: { update(dt) { SCREENS.career.update(dt); }, draw() { SCREENS.career.draw(); } },
+  replay: { update(dt) { SCREENS.replay.update(dt); }, draw() { SCREENS.replay.draw(); } },
+  photo: { update(dt) { SCREENS.photo.update(dt); }, draw() { SCREENS.photo.draw(); } },
   shop: { update(dt) { SCREENS.shop.update(dt); }, draw() { SCREENS.shop.draw(); } },
   nightmare: { update(dt) { SCREENS.nightmare.update(dt); }, draw() { SCREENS.nightmare.draw(); } },
   play: { update(dt) { SCREENS.play.update(dt); }, draw() { SCREENS.play.draw(); } },
@@ -201,7 +205,7 @@ loadSave();
 fit();
 reset();
 scene = params.get('scene') || 'title';
-if (!scenes[scene] || scene === 'pause' || scene === 'results' || scene === 'cup') scene = 'title';
+if (!scenes[scene] || ['pause', 'results', 'cup', 'replay', 'photo', 'career'].includes(scene)) scene = 'title';
 if (scene === 'play') { // straight into a race: ?scene=play&track=0..5&cls=0..2&mode=quick|tt&kart=<id>&phase=race
   const kart = KARTS.some(k => k.id === params.get('kart')) ? params.get('kart') : SAVE.kart;
   LAST = { mode: params.get('mode') === 'tt' ? 'tt' : 'quick', track: clamp(Number(params.get('track')) || 0, 0, TRACKS.length - 1), cls: clamp(Number(params.get('cls')) || 0, 0, CLASSES.length - 1), kartId: kart, heroId: SAVE.hero, paint: SAVE.paint };

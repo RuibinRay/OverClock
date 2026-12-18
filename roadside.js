@@ -185,8 +185,8 @@ RS.trackside = c => {
   const white = new THREE.Color(0xe8ecf4);
   if (!JG) { // tyre walls on the outside of the sharp bends
     for (let i = 0; i < T.n; i += 2) {
-      const p = T.pts[i], kk = p.k; if (Math.abs(kk) < 1 / 42 || T.inTunnel(i) || T.inGap(i) || T.inSplit(i)) continue;
-      const out = kk > 0 ? 1 : -1, b = at(i, out * (p.wall - 0.42)); kitPut('rd_tyres', b.x, p.y, b.z, Math.atan2(-out * p.rx, -out * p.rz), (i / 2 | 0) % 2 ? cA : white);
+      const p = T.pts[i]; if (!p.tyre) continue;
+      const out = p.tyre, b = at(i, out * (p.wall - 0.42)); kitPut('rd_tyres', b.x, p.y, b.z, Math.atan2(-out * p.rx, -out * p.rz), (i / 2 | 0) % 2 ? cA : white);
     }
   }
   T.splitRanges.forEach(sr => { const i = sr[0] + 3, p = T.pts[i % T.n], b = at(i, 0); kitPut('rd_barrels', b.x, p.y + 0.7, b.z, Math.atan2(-p.tx, -p.tz), cA, cA); }); // the nose of each island

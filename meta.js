@@ -12,8 +12,8 @@ function defaultSave() {
     v: 2, credits: 0, wins: 0, races: 0, kart: 'vector', hero: 'jax', paint: 0,
     karts: ['vector', 'wasp', 'brick'], heroes: ['jax'], parts: [], equip: {},
     frags: { kart: {}, hero: {}, part: {} }, pity: { kart: 0, hero: 0, part: 0 }, dry: { kart: 0, hero: 0, part: 0 }, rolls: 0,
-    paints: [0, 1, 2], up: { engine: 0, thrust: 0, grip: 0, cell: 0 }, trophies: {}, bestLap: {}, bestRace: {}, ghosts: {}, duels: {}, code: false, daily: null,
-    opts: { music: 0.55, sfx: 0.8, g: { preset: 'auto', fps: false }, rumble: true, touch: 'auto' },
+    paints: [0, 1, 2], up: { engine: 0, thrust: 0, grip: 0, cell: 0 }, trophies: {}, bestLap: {}, bestRace: {}, ghosts: {}, ttBest: {}, duels: {}, code: false, daily: null,
+    p2kart: null, p2hero: null, career: { done: {}, rec: {} }, opts: { music: 0.55, sfx: 0.8, g: { preset: 'auto', fps: false }, rumble: true, touch: 'auto' },
   };
 }
 let SAVE = defaultSave();
@@ -171,8 +171,10 @@ function dailyClock() { const d = new Date(), left = 86400 - (d.getHours() * 360
 // ---- Running a race, a cup, a duel ------------------------------------------------------------
 let GP = null;      // the cup in progress: { cup, cls, race, points, racers, done }
 let LAST = null;    // the last race's set-up, to run it again
+function p2Pick() { const k = SAVE.p2kart && owned('kart', SAVE.p2kart) ? SAVE.p2kart : (SAVE.karts.find(id => id !== SAVE.kart) || SAVE.kart), h = SAVE.p2hero && owned('hero', SAVE.p2hero) ? SAVE.p2hero : SAVE.hero; return { kartId: k, heroId: h }; }
 function startRace(mode, cls, trackOrCup) {
   const base = { cls, kartId: SAVE.kart, heroId: SAVE.hero, paint: SAVE.paint };
+  if (mode === 'versus') base.p2 = p2Pick(); // two players: the second picks their own car and driver
   if (mode === 'gp') { GP = { cup: trackOrCup, cls, race: 0, points: {}, racers: null, done: null }; LAST = Object.assign({ mode, track: CUPS[trackOrCup].tracks[0] }, base); }
   else { GP = null; LAST = Object.assign({ mode, track: trackOrCup }, base); }
   newRace(LAST); scene = 'play';
@@ -183,6 +185,37 @@ function startDuel(i) {
   LAST = { mode: 'duel', duel: i, track: d.track, cls: d.cls, kartId: SAVE.kart, heroId: SAVE.hero, paint: SAVE.paint };
   newRace(LAST); scene = 'play';
 }
+// ---- Career ---------------------------------------------------------------------------------
+const careerList = () => { const out = []; CAREER.forEach((t, ti) => t.events.forEach((ev, ei) => out.push({ ti, ei, t, ev, key: ti + '.' + ei }))); return out; };
+function careerOpen(ti, ei) { const L = careerList(), i = L.findIndex(q => q.ti === ti && q.ei === ei); return i === 0 || !!SAVE.career.done[L[i - 1].key]; }
+function careerGoal(ev) { return ev.type === 'race' ? (ev.place === 1 ? 'WIN THE RACE' : 'FINISH IN THE TOP ' + ev.place) : ev.type === 'rival' ? 'FINISH AHEAD OF ' + ev.rivals.map(id => RIVALS[id].name).join(' AND ') : ev.type === 'ta' ? 'A LAP UNDER ' + fmtTime(ev.target) : 'WIN THE FINAL'; }
+function rivalLine(rv) { const r = SAVE.career.rec[rv.id] || [0, 0]; return r[0] + r[1] === 0 ? rv.meet : r[1] > r[0] ? rv.ahead : r[0] > r[1] ? rv.behind : rv.ahead; } // rec: [your wins, their wins]
+function startCareer(ti, ei) {
+  const t = CAREER[ti], ev = t.events[ei]; GP = null;
+  LAST = { mode: ev.type === 'ta' ? 'tt' : 'quick', track: ev.track, cls: t.cls, kartId: SAVE.kart, heroId: SAVE.hero, paint: SAVE.paint, career: { ti, ei } };
+  newRace(LAST); scene = 'play';
+}
+function careerPrize(t) { // a tier's prize: a car or driver you do not own yet, or credits if you own them all
+  const p = t.prize, kind = p.kind, pool = POOL[kind].filter(q => p.id ? q.id === p.id : q.rarity === p.rarity).filter(q => !owned(kind, q.id));
+  if (!pool.length) { const cr = Math.round(2000 * tune.payout_scale); SAVE.credits += cr; return cr + ' CR'; }
+  const q = pool[0]; SAVE[OWN[kind]].push(q.id); return q.name;
+}
+function careerResult(res) {
+  const { ti, ei } = R.cfg.career, t = CAREER[ti], ev = t.events[ei], key = ti + '.' + ei, me = res.rows.findIndex(r => r.isPlayer);
+  const passed = ev.type === 'race' ? res.place <= ev.place : ev.type === 'ta' ? res.bestLap > 0 && res.bestLap <= ev.target : ev.type === 'boss' ? res.place === 1 : ev.rivals.every(id => res.rows.findIndex(r => r.id === 'rival:' + id) > me);
+  const out = { passed, goal: careerGoal(ev), prize: 0, unlock: null, line: null, who: null, first: false };
+  for (const id of (ev.type === 'ta' ? [] : ev.rivals || [])) { // every rival in the race keeps score against you
+    const rv = RIVALS[id], ahead = res.rows.findIndex(r => r.id === 'rival:' + id) > me, rec = SAVE.career.rec[id] || (SAVE.career.rec[id] = [0, 0]); rec[ahead ? 0 : 1]++;
+    if (!out.who || rv.boss) { out.who = rv; out.line = ahead ? rv.beat : rv.won; }
+  }
+  if (passed && !SAVE.career.done[key]) {
+    SAVE.career.done[key] = true; out.first = true; out.prize = Math.round(ev.reward * tune.payout_scale); SAVE.credits += out.prize;
+    if (t.events.every((e, i) => SAVE.career.done[ti + '.' + i])) out.unlock = careerPrize(t);
+  }
+  res.career = out;
+}
+function openCareer() { const L = careerList(), next = L.findIndex(q => !SAVE.career.done[q.key]); UI.focus.career = 1 + (next < 0 ? L.length - 1 : next); sfx('ok'); scene = 'career'; }
+
 function onRaceFinished(res) { // called by the race when the flag falls
   const before = openList(), key = R.def.id + ':' + R.cfg.cls;
   SAVE.credits += res.total; SAVE.races++; if (res.won) SAVE.wins++;
@@ -193,6 +226,7 @@ function onRaceFinished(res) { // called by the race when the flag falls
     const d = R.duel, car = defOf('kart', d.car); SAVE.duels[d.id] = true;
     if (!owned('kart', car.id)) { SAVE.karts.push(car.id); res.prizeCar = car.name; }
   }
+  if (R.cfg.career) careerResult(res);
   res.unlocks = openList().filter(x => !before.includes(x));
   if (GP && GP.race === CUPS[GP.cup].tracks.length - 1) finishCup();
   storeSave(); UI.focus.results = 0; scene = 'results';
@@ -215,6 +249,7 @@ function resultsContinue(again) {
     newRace(LAST); scene = 'play';
   } else if (GP && GP.done) { UI.focus.cup = 0; scene = 'cup'; }
   else if (again) { newRace(Object.assign({}, LAST, mine)); scene = 'play'; }
+  else if (LAST && LAST.career) { endRace(); openCareer(); } // back to the career ladder
   else toMenu();
 }
 function toMenu() { GP = null; if (R) endRace(); scene = 'menu'; } // home: the garage floor, no race running

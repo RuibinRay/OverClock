@@ -28,17 +28,21 @@ function kartStats(def, classIdx, up, mods) {
 function makeField(cfg) {
   const demo = cfg.mode === 'demo', duel = cfg.mode === 'duel' ? DUELS[cfg.duel] : null;
   const me = demo ? null : { rid: 'you', kartId: cfg.kartId, heroId: cfg.heroId, name: 'YOU', isPlayer: true, look: (defOf('hero', cfg.heroId) || HEROES[0]).look, parts: Object.assign({}, equipOf(cfg.kartId)) };
+  const p2 = cfg.p2 && !demo ? { rid: 'p2', kartId: cfg.p2.kartId, heroId: cfg.p2.heroId, name: 'PLAYER 2', isPlayer: true, p2: true, look: (defOf('hero', cfg.p2.heroId) || HEROES[0]).look, parts: Object.assign({}, equipOf(cfg.p2.kartId)) } : null; // split screen
+  if (p2) me.name = 'PLAYER 1';
+  const ev = cfg.career ? CAREER[cfg.career.ti].events[cfg.career.ei] : null, rivals = ev && ev.type !== 'ta' ? (ev.rivals || []).map(id => RIVALS[id]) : []; // career rivals start at the front
+  const rivalRacers = rivals.map(rv => ({ rid: 'rival:' + rv.id, kartId: rv.car, heroId: rv.heroId, name: rv.name, isPlayer: false, look: (HEROES.find(h => h.id === rv.heroId) || HEROES[0]).look, parts: Object.assign({}, rv.parts), rival: rv, boss: rv.boss ? { skill: tune.career_boss_skill, name: rv.name } : null }));
   if (cfg.mode === 'tt') return [me];
   if (duel) return [{ rid: 'boss', kartId: duel.car, heroId: null, name: duel.name, isPlayer: false, look: duel.look, parts: { front: 'spikeram', rear: 'afterburner', top: 'crown' }, boss: duel }, me];
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
-  const maxRank = cfg.cls === 0 ? 1 : cfg.cls === 1 ? 2 : 3, n = demo ? 8 : 7, bots = [];
-  const cars = shuffle(KARTS.filter(k => RAR[k.rarity].rank <= (demo ? 4 : maxRank) && (demo || k.id !== cfg.kartId))), heroes = shuffle(HEROES.filter(h => demo || h.id !== cfg.heroId));
+  const maxRank = cfg.cls === 0 ? 1 : cfg.cls === 1 ? 2 : 3, n = demo ? 8 : (p2 ? 6 : 7) - rivalRacers.length, bots = [];
+  const cars = shuffle(KARTS.filter(k => RAR[k.rarity].rank <= (demo ? 4 : maxRank) && (demo || (k.id !== cfg.kartId && (!p2 || k.id !== p2.kartId) && !rivals.some(rv => rv.car === k.id))))), heroes = shuffle(HEROES.filter(h => demo || (h.id !== cfg.heroId && (!p2 || h.id !== p2.heroId) && !(cfg.career && Object.values(RIVALS).some(rv => rv.heroId === h.id)))));
   for (let i = 0; i < n; i++) {
     const car = cars[i % cars.length], hero = heroes[i], parts = {};
     for (const sl of SLOTS) if (rng() < 0.3 + cfg.cls * 0.12) { const o = PARTS.filter(p => p.slot === sl && RAR[p.rarity].rank <= maxRank + 1); parts[sl] = o[Math.floor(rng() * o.length)].id; }
     bots.push({ rid: 'bot:' + hero.id, kartId: car.id, heroId: hero.id, name: 'BOT ' + hero.name, isPlayer: false, look: hero.look, parts });
   }
-  return demo ? bots : bots.concat([me]);
+  return demo ? bots : rivalRacers.concat(bots, p2 ? [me, p2] : [me]);
 }
 
 // cfg: { mode: 'gp' | 'quick' | 'tt' | 'duel' | 'demo', track, cls, kartId, heroId, paint, field: [racers, pole first], duel }
@@ -48,19 +52,20 @@ function newRace(cfg) {
   const T = GFX.loadTrack(cfg.track), demo = cfg.mode === 'demo', tt = cfg.mode === 'tt', duel = cfg.mode === 'duel' ? DUELS[cfg.duel] : null;
   R = {
     cfg, T, def: T.def, demo, tt, duel, t: 0, clock: 0, phase: demo ? 'race' : 'intro', phaseT: 0, laps: demo ? 999 : T.def.mega ? 1 : tune.laps, sections: T.def.mega && !demo ? (T.def.sections || 3) : 0, // a mega map is one long lap, counted in sections
-    karts: [], ents: [], entId: 0, finished: [], msgs: [], flash: 0, player: null, focus: null, results: null,
+    karts: [], ents: [], entId: 0, finished: [], msgs: [], flash: 0, player: null, focus: null, results: null, player2: null, split: false, waitT: 0,
     cubes: T.cubes.map(c => { const p = trackAt(T, c.d, c.lat); return { x: p.x, y: p.y + 1.25, z: p.z, t: 0 }; }),
     chips: T.chips.map(c => { const p = trackAt(T, c.d, c.lat); return { x: p.x, y: p.y + 0.85 + (c.up || 0), z: p.z, t: 0 }; }),
     hz: T.hazards.filter(h => h.type !== 'strip').map((h, i) => ({ type: h.type, d: h.d, amp: h.amp || 0, period: h.period || 1, phase: i * 1.9, look: h.look || 'bollard', mid: h.mid || 0, lat: h.lat || 0, latNow: h.lat || 0, x: 0, y: 0, z: 0 })),
     strips: T.hazards.filter(h => h.type === 'strip'),
     cam: { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: tune.fov, px: 0, py: 0, pz: 0, plx: 0, ply: 0, plz: 0, pfov: tune.fov, ch: 0, shake: 0, init: false },
+    cam2: { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: tune.fov, px: 0, py: 0, pz: 0, plx: 0, ply: 0, plz: 0, pfov: tune.fov, ch: 0, shake: 0, init: false }, // player 2's view
     ghost: null, ghostRec: [], newBest: false, zapT: 0, tips: (!demo && SAVE.races < 2) ? { drift: false, item: false, boost: false } : null,
   };
   const field = cfg.field ? cfg.field.slice() : makeField(cfg);
   field.forEach((r, slot) => {
     const def = defOf('kart', r.kartId), isPlayer = !!r.isPlayer, mods = isPlayer ? playerMods(r.kartId, r.heroId) : BASE_MODS;
     const up = isPlayer ? SAVE.up : { engine: cfg.cls, thrust: cfg.cls, grip: cfg.cls, cell: cfg.cls };
-    const paintHex = isPlayer && PAINTS[cfg.paint] && PAINTS[cfg.paint].hex != null ? PAINTS[cfg.paint].hex : def.paint;
+    const paintHex = isPlayer && !r.p2 && PAINTS[cfg.paint] && PAINTS[cfg.paint].hex != null ? PAINTS[cfg.paint].hex : def.paint;
     const d = T.L - 9 - slot * 5.2, lat = (slot % 2 ? 1 : -1) * 3.3, p = trackAt(T, d, lat);
     const k = {
       idx: R.karts.length, racer: r, def, isPlayer, bot: !isPlayer, boss: r.boss || null, name: r.name, mods, stats: kartStats(def, cfg.cls, up, mods), up, mesh: makeKart(def.id, paintHex, def.accent, { look: r.look, parts: r.parts }),
@@ -73,8 +78,10 @@ function newRace(cfg) {
       ai: { lane: ((slot * 5) % 7) / 3 - 1, laneNow: lat, burn: false, inp: { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false, corner: false, cornerSign: 0 }, startRoll: rng() },
     };
     GFX.world.add(k.mesh.group); R.karts.push(k);
-    if (isPlayer) R.player = k;
+    if (isPlayer) { if (r.p2) { R.player2 = k; k.p2 = true; } else R.player = k; }
   });
+  R.split = !!R.player2;
+  if (!demo && typeof recordStart === 'function') recordStart(); // for the replay (replay.js)
   if (tt) { R.player.item = 'nitro'; R.player.itemN = tune.tt_nitros; const g = SAVE.ghosts[R.def.id + ':' + cfg.cls]; if (g && g.length > 8) R.ghost = { data: g, mesh: GFX.makeGhost(cfg.kartId) }; }
   R.focus = R.player || R.karts[0];
   GFX.raceBuilt(R);
@@ -91,7 +98,7 @@ function endRace() {
 }
 addEventListener('tune', () => { if (R) R.karts.forEach(k => { k.stats = kartStats(k.def, R.cfg.cls, k.up, k.mods); }); });
 
-function say(text, color, secs) { if (R && !R.demo) { R.msgs.push({ text, color: color || '#ffffff', t: secs || 1.6 }); if (R.msgs.length > 3) R.msgs.shift(); } }
+function say(text, color, secs) { if (R && !R.demo) { R.msgs.push({ text, color: color || '#ffffff', t: secs || 1.6, owner: R.split && R.sayK && R.sayK.isPlayer ? R.sayK : null }); if (R.msgs.length > 4) R.msgs.shift(); } } // owner: in split screen, whose half shows it
 
 // ---- One step of the whole race ----------------------------------------------------------
 function raceStep(dt) {
@@ -104,23 +111,25 @@ function raceStep(dt) {
   }
   const racing = R.phase === 'race' || R.phase === 'done';
   if (racing) R.t += dt;
-  const leaderProg = R.player ? R.player.prog : 0;
+  const leaderProg = R.player ? Math.max(R.player.prog, R.player2 ? R.player2.prog : -1e9) : 0; // rivals chase whichever human leads
   for (const k of R.karts) {
     k.px = k.x; k.py = k.y; k.pz = k.z; k.ph = k.h;
     const inp = (k.isPlayer && !k.bot) ? playerInput(k, dt) : aiInput(k, dt);
     if (!racing) { k.revT = inp.accel > 0.5 ? k.revT + dt : 0; k.rev = inp.accel; continue; }
     if (k.bot) { // rivals: a skill by starting slot, and a little catch-up against the player
       const cls = CLASSES[R.cfg.cls]; let m = k.boss ? k.boss.skill : tune[cls.skillKey] - tune.ai_skill_spread * (k.idx % 8) + tune.ai_cup_bonus * Math.max(0, CUPS.findIndex(c => c.tracks.includes(R.cfg.track))); // later cups: faster rivals
+      if (k.racer.rival && !k.boss) m = tune[cls.skillKey] + tune.career_rival_edge; // a career rival: a cut above the field
       if (R.player && !k.isPlayer) { const gap = clamp((leaderProg - k.prog) / tune.ai_rubber_dist, -1, 1); m *= 1 + tune.ai_rubber * (k.boss ? tune.nightmare_rubber : 1) * (gap > 0 ? gap : gap * 0.5); }
       if (k.isPlayer || k.finished) m = 0.8;
       k.aiMul = m;
     }
-    kartStep(k, inp, dt);
+    R.sayK = k; kartStep(k, inp, dt); R.sayK = null;
   }
-  if (racing) { collide(); pickups(dt); hazardStep(dt); entsStep(dt); rank(); }
+  if (racing) { collide(); pickups(dt); hazardStep(dt); entsStep(dt); rank(); if (R.rec && !R.results && Math.round(R.t / STEP) % 2 === 0) recordFrame(); }
   else hazardStep(0);
   for (const m of R.msgs) m.t -= dt; R.msgs = R.msgs.filter(m => m.t > 0);
   R.flash = Math.max(0, R.flash - dt * 2.2);
+  if (R.split && R.phase === 'race' && (R.player.finished || R.player2.finished)) { R.waitT += dt; if (R.waitT > tune.split_wait) { R.phase = 'done'; R.phaseT = 0; sfx('finish'); } } // the other player gets a while to come home
   if (R.phase === 'done' && R.phaseT >= DONE_TIME && !R.results) finishRace();
   if (R.tt && R.player && R.phase === 'race' && Math.round(R.t / STEP) % 6 === 0) { const p = R.player; R.ghostRec.push(Math.round(p.x * 10), Math.round(p.y * 10), Math.round(p.z * 10), Math.round(p.h * 100)); }
   FX.step(dt); camStep(dt, false); syncState();
@@ -150,20 +159,28 @@ function syncState() {
 }
 
 // ---- The player's hands -----------------------------------------------------------------
-const PIN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false };
-function playerInput(k, dt) {
-  const rate = tune.steer_smooth * (IN.analog ? 3 : 1) * dt;
-  k.steer += clamp(IN.steer - k.steer, -rate, rate);
-  PIN.steer = k.steer; PIN.accel = IN.accel; PIN.brake = IN.brake; PIN.drift = IN.drift; PIN.boost = IN.boost; PIN.item = IN.item; PIN.reset = IN.reset;
-  return PIN;
+const PIN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false }, PIN2 = Object.assign({}, PIN);
+function playerInput(k, dt) { // in split screen each player has their own half of the keyboard, or their own controller
+  const I = k.p2 ? IN2 : R.split ? IN1 : IN, P = k.p2 ? PIN2 : PIN, rate = tune.steer_smooth * (I.analog ? 3 : 1) * dt;
+  k.steer += clamp(I.steer - k.steer, -rate, rate);
+  P.steer = k.steer; P.accel = I.accel; P.brake = I.brake; P.drift = I.drift; P.boost = I.boost; P.item = I.item; P.reset = I.reset;
+  return P;
 }
 
 // ---- Rivals -----------------------------------------------------------------------------
 function aiInput(k, dt) {
   const T = R.T, ai = k.ai, inp = ai.inp, sp = Math.max(0, k.v), look = 7 + sp * 0.42;
   const kNear = curveAhead(T, k.seg, 10 + sp * 0.9), kFar = curveAhead(T, k.seg, 30 + sp * 1.6);
-  let lane = ai.lane * T.hw * 0.6 + Math.sin(R.clock * 0.23 + k.idx * 1.7) * T.hw * 0.12;
-  lane -= Math.sign(kFar) * Math.min(1, Math.abs(kFar) * 45) * T.hw * 0.42; // cut to the inside of the bend
+  const CL = ['street', 'pro', 'apex'][R.cfg.cls] || 'street', calm = k.boss || k.racer.rival ? tune.ai_rival_calm : 1, lineK = tune['ai_line_' + CL] * (k.boss || k.racer.rival ? 1.15 : 1);
+  const iL = Math.floor(wrapDist(T, k.dist + look * 0.6) / T.sp) % T.n; // where the line is taken from, a little ahead
+  let lane = T.line[iL] * Math.min(1, lineK) + ai.lane * T.hw * (0.6 - 0.4 * Math.min(1, lineK)) + Math.sin(R.clock * 0.23 + k.idx * 1.7) * T.hw * 0.12 * (1.2 - Math.min(1, lineK)); // the racing line, plus each driver's own habit
+  if (lineK < 0.6) lane -= Math.sign(kFar) * Math.min(1, Math.abs(kFar) * 45) * T.hw * 0.42 * (1 - lineK); // the cruder habit: just cut inside
+  // A human's mistakes: now and then a driver runs wide, brakes late or twitches the wheel.
+  if (ai.errT > 0) ai.errT -= dt; else if (R.phase === 'race' && rng() < tune['ai_mistakes_' + CL] * calm / 60 * dt) { ai.err = Math.abs(kNear) > 1 / 90 ? (rng() < 0.55 ? 'wide' : 'late') : 'twitch'; ai.errT = ai.err === 'wide' ? 1.3 : ai.err === 'late' ? 0.6 : 0.45; ai.errS = rng() < 0.5 ? -1 : 1; }
+  if (ai.errT > 0 && ai.err === 'wide') lane += Math.sign(kNear || 1) * T.hw * 0.5;
+  // Defending: a leading bot moves over to cover a car closing fast from behind, but not into the bend.
+  const dfd = tune['ai_defend_' + CL] * (k.racer.rival || k.boss ? 1.25 : 1);
+  if (dfd > 0 && Math.abs(kNear) < 1 / 80 && k.place <= 4) for (const o of R.karts) if (o !== k) { const da = dAhead(T, k.dist, o.dist); if (da < -3 && da > -14 && o.v > k.v + 1) { lane += clamp(o.lat - k.lat, -3, 3) * 0.35 * dfd; break; } }
   for (const o of R.karts) if (o !== k) { const da = dAhead(T, k.dist, o.dist); if (da > 0 && da < 9 && Math.abs(o.lat - k.lat) < 2.4 && Math.abs(o.y - k.y) < 3 && o.v < k.v + 2) lane += (k.lat >= o.lat ? 1 : -1) * 2.6; }
   for (const h of R.hz) { const da = dAhead(T, k.dist, h.d); if (da > 0 && da < 30 && Math.abs(h.latNow - k.lat) < 3.4) lane += (k.lat >= h.latNow ? 1 : -1) * 3.6; }
   for (const s of R.strips) { const da = dAhead(T, k.dist, s.d0); if (da > -16 && da < 30 && Math.abs(s.lat - k.lat) < s.w + 1.5) lane += (k.lat >= s.lat ? 1 : -1) * (s.w + 1.5); }
@@ -175,20 +192,24 @@ function aiInput(k, dt) {
   } else { ai.side = 0; lane = clamp(lane, -(T.hw - 1.6), T.hw - 1.6); }
   ai.laneNow += (lane - ai.laneNow) * Math.min(1, 2.4 * dt);
   const tp = trackAt(T, k.dist + look, ai.laneNow), diff = angDiff(Math.atan2(tp.x - k.x, tp.z - k.z), k.h);
-  inp.steer = clamp(-diff * 3.2, -1, 1);
+  inp.steer = clamp(-diff * 3.2 + (ai.errT > 0 && ai.err === 'twitch' ? ai.errS * 0.55 : 0), -1, 1);
   inp.corner = Math.abs(kNear) > 1 / 75 && sp > tune.drift_min_speed; inp.cornerSign = -Math.sign(kNear);
   const vSafe = tune.drift_turn_tight * 0.92 * k.stats.turn / Math.max(Math.abs(kNear), Math.abs(kFar) * 0.8, 1e-4) * 0.9;
   inp.accel = 1; inp.brake = 0;
-  if (sp > vSafe * 1.04) { inp.accel = 0; inp.brake = sp > vSafe * 1.2 ? 1 : 0.35; }
+  if (sp > vSafe * 1.04 && !(ai.errT > 0 && (ai.err === 'late' || ai.err === 'wide'))) { inp.accel = 0; inp.brake = sp > vSafe * 1.2 ? 1 : 0.35; } // a late braker carries too much speed in
   if (Math.abs(diff) > 1.2 && sp > 12) inp.accel = 0.3;
   inp.boost = k.battery > (ai.burn ? 0.05 : 0.6) && Math.abs(kFar) < 1 / 140; ai.burn = inp.boost;
   inp.item = false; inp.reset = false;
   if (k.item && k.roulT <= 0 && R.phase === 'race') { // when to spend an item
-    k.holdT -= dt; const id = k.item, late = k.holdT < -5; let use = false;
+    k.holdT -= dt; const id = k.item, smart = ai.smart != null ? ai.smart : (ai.smart = rng() < tune['ai_item_smart_' + CL] * (k.boss || k.racer.rival ? 1.3 : 1)), late = k.holdT < (smart ? -9 : -2.5); let use = false;
     if (k.holdT <= 0) {
       let ahead = 1e9, behind = 1e9, aheadLat = 9;
       for (const o of R.karts) if (o !== k) { const da = dAhead(T, k.dist, o.dist); if (da > 3 && da < ahead) { ahead = da; aheadLat = Math.abs(o.lat - k.lat); } if (da < -2 && -da < behind) behind = -da; }
-      if (id === 'nitro') use = Math.abs(kFar) < 1 / 120 || late;
+      let threat = false; for (const e of R.ents) if ((e.type === 'seeker' || e.type === 'slug') && e.owner !== k) { const de = dAhead(T, k.dist, e.dist); if (de < 0 && de > -32) threat = true; } // something fired at the back of you
+      if (!smart) use = true; // the simple use: as soon as the hold is up
+      else if (id === 'nitro') use = (Math.abs(kFar) < 1 / 120 && (ahead < 25 || k.place > 1)) || (Math.abs(kFar) < 1 / 200) || late; // to pass, or on a long straight
+      else if (id === 'firewall') use = threat || late; // a shield is kept for the missile
+      else if ((id === 'mine' || id === 'slick') && Math.abs(kNear) > 1 / 60 && behind < 60) use = true; // on the apex, where the car behind must go
       else if (id === 'seeker') use = ahead < 60 || late;
       else if (id === 'slug') use = (ahead < 45 && aheadLat < 3) || late;
       else if (id === 'mine' || id === 'slick') use = behind < 26 || late;
@@ -278,7 +299,7 @@ function kartStep(k, inp, dt) {
   if (k.slideV > 0.05) { k.x -= Math.cos(k.h) * k.slideDir * k.slideV * dt; k.z += Math.sin(k.h) * k.slideDir * k.slideV * dt; k.slideV *= Math.exp(-tune.drift_kick_fade * dt); } // sideways, toward the outside of the bend
   const prevDist = k.dist; k.seg = trackNearest(T, k.x, k.z, k.seg);
   const s = T.pts[k.seg], dx = k.x - s.x, dz = k.z - s.z, along = dx * s.tx + dz * s.tz; let lat = dx * s.rx + dz * s.rz;
-  const lim = s.wall - KART_RADIUS;
+  const sideNow = lat >= 0 ? 1 : -1, lim = s.wall - tune.wall_face - tune.kart_wall_half - (s.tyre === sideNow ? tune.tyre_wall_depth : 0); // a car's side stops at the barrier's face, or the tyres'
   if (Math.abs(lat) > lim) { // the wall: slide along it, lose speed by how square the hit was
     const side = Math.sign(lat), over = lat - side * lim; k.x -= s.rx * over; k.z -= s.rz * over; lat = side * lim;
     const into = Math.sin(angDiff(k.h, s.th)) * -side * Math.sign(k.v || 1); // > 0 when driving into this wall
@@ -383,13 +404,14 @@ function lapDone(k) {
   if (k.lap <= 1) { k.lapStart = R.t; k.t0 = R.t; if (k.isPlayer) R.ghostRec = []; return; }
   k.lapTimes.push(R.t - k.lapStart); k.lapStart = R.t; const lapTime = R.sections ? R.t - k.t0 : k.lapTimes[k.lapTimes.length - 1]; // on a mega map the time to beat is the whole run
   if (k.isPlayer && R.tt) { // keep the fastest lap as the ghost
-    const key = R.def.id + ':' + R.cfg.cls, best = SAVE.bestLap[key];
-    if (!best || lapTime < best) { SAVE.bestLap[key] = lapTime; SAVE.ghosts[key] = R.ghostRec.slice(); R.newBest = true; say(R.sections ? 'NEW BEST RUN' : 'NEW BEST LAP', '#7dff5a', 2); if (R.ghost) R.ghost.data = SAVE.ghosts[key]; else R.ghost = { data: SAVE.ghosts[key], mesh: GFX.makeGhost(R.cfg.kartId) }; }
+    const key = R.def.id + ':' + R.cfg.cls, best = SAVE.ttBest[key]; // its own record: a lap from a race (which keeps no ghost) must not block the ghost
+    if (!SAVE.bestLap[key] || lapTime < SAVE.bestLap[key]) SAVE.bestLap[key] = lapTime;
+    if (!best || lapTime < best || !SAVE.ghosts[key]) { SAVE.ttBest[key] = lapTime; SAVE.ghosts[key] = R.ghostRec.slice(); R.newBest = true; say(R.sections ? 'NEW BEST RUN' : 'NEW BEST LAP', '#7dff5a', 2); if (R.ghost) R.ghost.data = SAVE.ghosts[key]; else R.ghost = { data: SAVE.ghosts[key], mesh: GFX.makeGhost(R.cfg.kartId) }; }
     R.ghostRec = [];
   }
   if (k.lap > R.laps) {
     if (!k.finished) { k.finished = true; k.finishTime = R.t; R.finished.push(k); k.bot = true; k.drift = 0; }
-    if (k.isPlayer && R.phase === 'race') { R.phase = 'done'; R.phaseT = 0; sfx('finish'); say('FINISH', '#ffd06b', 3); rumble(0.6, 400); }
+    if (k.isPlayer && R.phase === 'race') { say(R.split ? (k.p2 ? 'PLAYER 2 FINISHED' : 'PLAYER 1 FINISHED') : 'FINISH', '#ffd06b', 3); rumble(0.6, 400); if (!R.split || (R.player.finished && R.player2.finished)) { R.phase = 'done'; R.phaseT = 0; sfx('finish'); } }
   } else if (k.isPlayer) {
     if (k.lap === R.laps) { say('FINAL LAP', '#ff2bd6', 2.4); sfx('final'); } else { say('LAP ' + k.lap, '#19e3ff', 1.6); sfx('lap'); }
   }
@@ -506,10 +528,12 @@ function pickups(dt) {
       break;
     }
   }
-  const p = R.player; if (!p || p.finished) return;
+  for (const c of R.chips) if (c.t > 0) c.t -= dt;
+  for (const p of [R.player, R.player2]) { if (!p || p.finished) continue; // chips for each human
   for (const c of R.chips) {
-    if (c.t > 0) { c.t -= dt; continue; }
+    if (c.t > 0) continue;
     if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < 4 * p.mods.magnet ** 2 && Math.abs(p.y + p.air + 0.8 - c.y) < 2.2) { c.t = tune.chip_respawn; if (!R.tt) p.credits += tune.chip_value; p.battery = Math.min(1, p.battery + tune.battery_chip_fill * p.stats.cell); sfx('chip'); FX.burst(c.x, c.y, c.z, 6, 1, 0.8, 0.2, 4); }
+  }
   }
 }
 
@@ -539,7 +563,8 @@ function finishRace() {
   const place = rows.findIndex(r => r.isPlayer) + 1, bestLap = R.sections ? (p.finished ? p.lapTimes.reduce((a, b) => a + b, 0) : 0) : p.lapTimes.length ? Math.min.apply(null, p.lapTimes) : 0; // a mega map's best is its whole run
   const base = R.tt ? (R.newBest ? 60 : 20) : R.duel ? (place === 1 ? tune.nightmare_prize : 60) : (PAYOUT[place - 1] || 0);
   const prize = Math.round(base * (R.tt ? 1 : cls.pay) * tune.payout_scale * p.mods.credits), chips = Math.round(p.credits * p.mods.credits);
-  R.results = { rows, place, time: p.finished ? p.finishTime : R.t, bestLap, lapTimes: p.lapTimes.slice(), prize, chips, total: prize + chips, won: !R.tt && place === 1, newBest: R.newBest, hits: p.hits, bonus: Math.round((p.mods.credits - 1) * 100) };
+  const place2 = R.player2 ? rows.findIndex(r => r.id === 'p2') + 1 : 0;
+  R.results = { place2, rows, place, time: p.finished ? p.finishTime : R.t, bestLap, lapTimes: p.lapTimes.slice(), prize, chips, total: prize + chips, won: !R.tt && place === 1, newBest: R.newBest, hits: p.hits, bonus: Math.round((p.mods.credits - 1) * 100) };
   state.gained = R.tt ? 'Best lap ' + fmtTime(bestLap) : 'Finished ' + ordinal(place) + ' of ' + rows.length;
   events.push({ type: 'finish', place, time: R.results.time });
   onRaceFinished(R.results);
@@ -550,8 +575,9 @@ function fmtTime(t) { if (!t && t !== 0) return '--:--.--'; const m = Math.floor
 
 // ---- The camera: behind the kart, swinging late, widening with speed -------------------------
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-function camStep(dt, snap) {
-  const c = R.cam, k = R.focus, T = R.T;
+function camStep(dt, snap) { camOne(R.cam, R.focus, dt, snap, R.split ? IN1.look : IN.look); if (R.split) camOne(R.cam2, R.player2, dt, snap, IN2.look); }
+function camOne(c, k, dt, snap, look) {
+  const T = R.T;
   c.px = c.x; c.py = c.y; c.pz = c.z; c.plx = c.lx; c.ply = c.ly; c.plz = c.lz; c.pfov = c.fov;
   let x, y, z, lx, ly, lz, fov = tune.fov;
   if (R.demo || R.phase === 'done') { // an orbit: for the menus and the finish
@@ -561,7 +587,7 @@ function camStep(dt, snap) {
     if (Math.abs(lat) > lim) { const over = lat - Math.sign(lat) * lim; x -= s.rx * over; z -= s.rz * over; }
   } else {
     c.ch += angDiff(k.h - k.slip * tune.cam_drift_swing, c.ch) * (snap ? 1 : 1 - Math.exp(-tune.cam_lag * dt)); // in a drift the view swings toward where the nose points
-    const a = c.ch + (IN.look ? Math.PI : 0), dist = tune.cam_dist, fast = clamp(k.v / (k.stats.vmax || 1), 0, 1.3), boosted = k.boostT > 0 || k.burning || k.hardT > 0;
+    const a = c.ch + (look ? Math.PI : 0), dist = tune.cam_dist, fast = clamp(k.v / (k.stats.vmax || 1), 0, 1.3), boosted = k.boostT > 0 || k.burning || k.hardT > 0;
     x = k.x - Math.sin(a) * dist; z = k.z - Math.cos(a) * dist; y = k.y + tune.cam_height + Math.max(-1.5, k.air) * 0.7;
     lx = k.x + Math.sin(a) * 6; ly = k.y + 1.15 + Math.max(-4, k.air) * 0.8; lz = k.z + Math.cos(a) * 6;
     fov = tune.fov + (tune.fov_speed * fast * fast + (boosted ? tune.fov_boost : 0)) * (REDUCED_MOTION ? 0.25 : 1);

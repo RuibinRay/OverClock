@@ -119,6 +119,15 @@ function sampleTrack(def, halfWidth, shoulder) {
   T.mini = { x0, z0, sc, w: (x1 - x0) * sc, h: (z1 - z0) * sc }; T.cx = (x0 + x1) / 2; T.cz = (z0 + z1) / 2;
   T.tunnels = (def.tunnels || []).map(t => [Math.round(t[0] * n), Math.round(t[1] * n)]);
   T.inTunnel = i => T.tunnels.some(t => i >= t[0] && i <= t[1]);
+  // Tyre walls stand on the outside of the sharp bends (not in the rainforest): p.tyre is the side, so the
+  // walls drawn (roadside.js) and the walls a car hits (race.js) agree.
+  const forest = def.theme && def.theme.decor === 'jungle';
+  // The racing line: out wide before a bend, in to a late apex, out again. A short average of the bend
+  // pulls the line inside, a long one pushes it outside on the way in and out (tuning in config.js).
+  T.line = new Float32Array(n); { const avg = (i, w) => { let s = 0; for (let o = -w; o <= w; o++) s += pts[((i + o) % n + n) % n].k; return s / (2 * w + 1); };
+    const g = typeof tune !== 'undefined' ? tune : { ai_line_gain: 215, ai_line_inside: 1.6, ai_line_outside: 1, ai_line_late: 3 };
+    for (let i = 0; i < n; i++) T.line[i] = clamp(g.ai_line_gain * (-g.ai_line_inside * avg(i + g.ai_line_late, 5) + g.ai_line_outside * avg(i, 20)), -halfWidth * 0.62, halfWidth * 0.62); }
+  for (let i = 0; i < n; i++) { const p = pts[i]; p.tyre = 0; if (!forest && Math.abs(p.k) >= 1 / 42 && !T.inTunnel(i) && !p.gap && !T.inSplit(i)) p.tyre = p.k > 0 ? 1 : -1; }
   return T;
 }
 

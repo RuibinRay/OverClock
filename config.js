@@ -78,6 +78,9 @@ window.CONFIG = {
   shoulder: { value: 2.5, min: 0, max: 8, step: 0.5 },              // m of rough grate before the wall
   offroad_mult: { value: 0.62, min: 0.2, max: 1, step: 0.01 },      // top speed on the grate
   wall_loss: { value: 0.45, min: 0, max: 1, step: 0.01 },           // speed lost on a square wall hit
+  wall_face: { value: 0.32, min: 0, max: 1, step: 0.01 },           // metres the barrier's foot stands in from the wall line
+  kart_wall_half: { value: 1.3, min: 0.5, max: 2, step: 0.05 },     // half a car's width, where it meets a wall
+  tyre_wall_depth: { value: 0.42, min: 0, max: 1.5, step: 0.02 },   // metres a tyre wall stands further in, on the outside of sharp bends
   bump_loss: { value: 0.06, min: 0, max: 0.5, step: 0.01 },         // speed lost bumping a rival
   slope_pull: { value: 5, min: 0, max: 15, step: 0.5 },             // m/s^2 per unit of slope
   near_miss_dist: { value: 3.1, min: 2, max: 6, step: 0.1 },        // m, a pass this close is a near miss
@@ -95,6 +98,12 @@ window.CONFIG = {
   lamp_light_power: { value: 110, min: 0, max: 400, step: 5 },       // each lamp light's strength, candela
   lamp_light_reach: { value: 22, min: 6, max: 60, step: 1 },         // metres a lamp's light reaches
   kart_shadow: { value: 0.8, min: 0, max: 1, step: 0.05 },           // how dark the shadow under each car is
+
+  split_wait: { value: 25, min: 5, max: 120, step: 1 },              // split screen: seconds the other player has to finish after the first does
+
+  replay_max_seconds: { value: 600, min: 60, max: 1800, step: 30 },   // the longest race a replay keeps
+  replay_tv_spacing: { value: 70, min: 20, max: 300, step: 5 },        // metres between the replay's trackside TV cameras
+  photo_range: { value: 120, min: 20, max: 500, step: 5 },             // metres photo mode's camera may fly from the car in focus
 
   // ---- Hits ------------------------------------------------------------------------------
   spin_time: { value: 1.1, min: 0.3, max: 4, step: 0.05 },         // s out of control after a hit
@@ -130,6 +139,25 @@ window.CONFIG = {
   ai_battery_gain: { value: 0.75, min: 0, max: 2, step: 0.05 },         // share of the drift battery gain a bot gets
   nightmare_rubber: { value: 1.6, min: 1, max: 4, step: 0.1 },         // how much harder a Nightmare driver chases than a bot
   nightmare_prize: { value: 400, min: 0, max: 5000, step: 50 },       // credits for beating one, before the class bonus
+  ai_line_gain: { value: 215, min: 0, max: 600, step: 5 },            // metres of racing line per unit of bend (1/m)
+  ai_line_inside: { value: 1.6, min: 0, max: 4, step: 0.1 },           // how hard the line cuts to the apex
+  ai_line_outside: { value: 1.4, min: 0, max: 4, step: 0.1 },            // how wide it sets up before the bend and runs out after
+  ai_line_late: { value: 3, min: 0, max: 10, step: 1 },                // samples (2 m each) the apex comes after the middle of the bend
+  ai_line_street: { value: 0.45, min: 0, max: 1, step: 0.05 },         // how closely Street bots follow the racing line
+  ai_line_pro: { value: 0.75, min: 0, max: 1, step: 0.05 },
+  ai_line_apex: { value: 1, min: 0, max: 1, step: 0.05 },
+  ai_defend_street: { value: 0, min: 0, max: 1, step: 0.05 },          // how hard a leading bot moves over to cover a car closing from behind
+  ai_defend_pro: { value: 0.45, min: 0, max: 1, step: 0.05 },
+  ai_defend_apex: { value: 0.8, min: 0, max: 1, step: 0.05 },
+  ai_mistakes_street: { value: 3, min: 0, max: 20, step: 0.5 },        // mistakes a minute: running wide, braking late, a twitch of the wheel
+  ai_mistakes_pro: { value: 1.6, min: 0, max: 20, step: 0.5 },
+  ai_mistakes_apex: { value: 0.7, min: 0, max: 20, step: 0.5 },
+  ai_item_smart_street: { value: 0.3, min: 0, max: 1, step: 0.05 },     // chance a bot waits for the right moment with an item (else uses it soon)
+  ai_item_smart_pro: { value: 0.7, min: 0, max: 1, step: 0.05 },
+  ai_item_smart_apex: { value: 1, min: 0, max: 1, step: 0.05 },
+  ai_rival_calm: { value: 0.5, min: 0, max: 1, step: 0.05 },           // career rivals and Nightmares make this share of a bot's mistakes
+  career_rival_edge: { value: 0.03, min: 0, max: 0.15, step: 0.005 }, // career: how much quicker a rival is than the best bot of the class
+  career_boss_skill: { value: 1.02, min: 0.8, max: 1.2, step: 0.005 }, // career: Paragon's share of top speed in the final
   ai_cup_bonus: { value: 0.012, min: 0, max: 0.05, step: 0.002 },      // skill a bot gains in each later cup
   ai_rubber: { value: 0.07, min: 0, max: 0.3, step: 0.01 },           // catch-up: speed gained when far behind you
   ai_rubber_dist: { value: 70, min: 10, max: 300, step: 5 },          // m behind for the full catch-up

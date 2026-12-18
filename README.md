@@ -14,6 +14,10 @@ If it runs slow, open Options › Graphics: AUTO lowers the resolution by itself
 
 ## What is in it
 
+- **Career:** thirteen events across all eleven maps, three rivals who keep score against you, and a final
+- **2 Players:** split screen on one machine: player 1 on WASD (Space drift, Left Shift boost, E item), player 2 on the arrows (Right Ctrl drift, Right Shift boost, Enter item), or a controller each
+- **Replays and photo mode:** watch any race back from trackside cameras, and fly a free camera to save pictures
+
 11 maps in 5 cups (six city districts, three rainforest maps with dinosaurs, Sky Land, and the 5 km Zero Line Express), 42 cars, 40 drivers, 36 bolt-on parts, a shop with daily deals and rolls, and Nightmare duels for the legendary cars. See `brief.md` for the full design record.
 
 ## How it is made
