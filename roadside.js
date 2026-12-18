@@ -168,6 +168,8 @@ RS.surface = c => {
       const m = pud.build(pm); m.renderOrder = 1; kill.push(m.geometry); group.add(m);
     }
   }
+  // A warning before each moving hazard: three amber bars across the road, then the thing itself.
+  const amber = new THREE.Color(0xffb020); for (const h of T.hazards) if (h.type === 'crosser') for (const o of [30, 26, 22]) { const q = trackAt(T, h.d - o, 0); if (!T.inGap(q.i)) c.flat(c.B.neon, q, Math.sin(q.th), Math.cos(q.th), 0.85, hw * 2 - 1.5, amber, q.y + 0.035); }
   // Baked shade: dark at the foot of each wall, in tunnels, and under bridges.
   const fade = RS.fadeTex(); kill.push(fade);
   const shadeMat = op => new THREE.MeshBasicMaterial({ color: 0x000000, map: fade, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });

@@ -13,11 +13,12 @@ function dAhead(T, from, to) { let d = (to - from) % T.L; if (d < 0) d += T.L; r
 
 function kartStats(def, classIdx, up, mods) {
   const cls = CLASSES[classIdx], cm = cls.speedKey ? tune[cls.speedKey] : 1, m = mods || BASE_MODS;
-  return {
+  const w = def.weight / 2 + m.weight + m.load * 0.15, wn = clamp((w - 2.75) / 2.25, -1, 1); // weight against the middle of the roster: heavy is slower to pick up and turn, but carries speed
+  return { wn,
     // Stats run 1 to 10: speed 10 is 13% over the old ceiling, so a legendary is the fastest thing on the road.
     vmax: tune.top_speed * cm * (tune.stat_speed_base + tune.stat_speed_per * def.speed) * (1 + tune.upgrade_speed * up.engine) * m.speed,
-    acc: tune.accel * (tune.stat_accel_base + 0.05 * def.accel) * (1 + tune.upgrade_accel * up.thrust) * (0.8 + 0.2 * cm) * m.accel * Math.max(0.5, 1 - tune.part_weight_drag * m.load),
-    turn: (0.9 + 0.02 * def.handling) * (1 + tune.upgrade_grip * up.grip) * m.turn,
+    acc: tune.accel * (tune.stat_accel_base + 0.05 * def.accel) * (1 + tune.upgrade_accel * up.thrust) * (0.8 + 0.2 * cm) * m.accel * Math.max(0.5, 1 - tune.part_weight_drag * m.load) * (1 - tune.weight_accel * wn),
+    turn: (0.9 + 0.02 * def.handling) * (1 + tune.upgrade_grip * up.grip) * m.turn * (1 - tune.weight_turn * wn),
     offroad: m.offroad ? 1 : Math.min(0.95, tune.offroad_mult + 0.04 * up.grip),
     weight: def.weight / 2 + m.weight + m.load * 0.15, cell: (1 + tune.upgrade_cell * up.cell) * m.cell, // shove mass keeps its old 1-5 range
   };
@@ -244,20 +245,22 @@ function kartStep(k, inp, dt) {
     else if (!want && k.drift) endDrift(k, !out);
   } else {
     const want = inp.drift && !out && k.slickT <= 0;
-    if (!k.drift && want && !k.flying && Math.abs(steer) > 0.25 && k.v > tune.drift_min_speed) { k.drift = Math.sign(steer); k.charge = 0; k.tier = 0; k.hopT = 0.22; k.slideV = k.v * tune.drift_kick; k.slideDir = -k.drift; if (k.isPlayer) sfx('hop'); } // the tail steps out as the slide begins
+    if (!k.drift && want && !k.flying && Math.abs(steer) > 0.25 && k.v > tune.drift_min_speed) { k.drift = Math.sign(steer); k.charge = 0; k.tier = 0; k.driftT = 0; k.hopT = 0.22; k.slideV = k.v * tune.drift_kick; k.slideDir = -k.drift; if (k.isPlayer) sfx('hop'); } // the tail steps out as the slide begins
     else if (k.drift && (!want || k.v < tune.drift_min_speed * 0.6)) endDrift(k, !out && k.v >= tune.drift_min_speed * 0.6);
   }
   const sp = Math.abs(k.v), lowf = clamp(sp / 5, 0, 1), dir = k.v < -0.5 ? -1 : 1; let rate, slipT = 0;
   if (k.drift && !k.bot) {
     const inward = steer * k.drift;
     rate = k.drift * lerp(tune.drift_turn_wide, tune.drift_turn_tight, (inward + 1) / 2) * st.turn;
-    k.charge += dt * (tune.drift_charge_base + tune.drift_charge_in * Math.max(0, inward)) * k.mods.charge;
+    k.driftT = (k.driftT || 0) + dt; k.charge += dt * (tune.drift_charge_base + tune.drift_charge_in * Math.max(0, inward)) * (1 + tune.drift_charge_grow * k.driftT) * k.mods.charge; // a long drift charges faster as it goes
     slipT = k.drift * (tune.drift_slip + tune.drift_slip_steer * inward); // steer in for more angle, out for less
   } else if (k.bot) {
-    rate = steer * (k.drift ? tune.drift_turn_tight * 0.92 : tune.turn_rate) * st.turn * lowf;
+    rate = steer * (k.drift ? tune.drift_turn_tight * 0.92 : tune.turn_rate * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2)) * st.turn * lowf;
     if (k.drift) { k.charge += dt * tune.ai_drift_charge; slipT = k.drift * tune.drift_slip; }
   } else {
-    rate = steer * tune.turn_rate * st.turn * lowf * (inp.brake > 0.3 && k.v > 4 ? tune.brake_turn_bonus : 1) * (1 - 0.15 * clamp((sp - 22) / 25, 0, 1));
+    rate = steer * tune.turn_rate * st.turn * lowf * (inp.brake > 0.3 && k.v > 4 ? tune.brake_turn_bonus : 1) * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2); // the faster, the wider the circle: the tightest bends want a lift, a brake or a drift
+    const edge = clamp((sp / (st.vmax || 1) - tune.grip_slide_from) / (1 - tune.grip_slide_from), 0, 1) * Math.abs(steer); // pushed past grip: the car slides a little wide and its tail comes round
+    if (edge > 0 && !k.flying) { const sv = tune.grip_slide * edge * k.v; if (sv > k.slideV) { k.slideV = sv; k.slideDir = -Math.sign(steer); } slipT = Math.sign(steer) * tune.grip_slide_yaw * edge; }
     const fast = clamp((sp / (st.vmax || 1) - 0.75) / 0.25, 0, 1); if (fast > 0 && !k.flying) k.v -= tune.steer_scrub * Math.abs(steer) * fast * k.v * dt; // near top speed, full lock scrubs speed: a drift is the quick way round
   }
   if (k.drift) {
@@ -289,7 +292,7 @@ function kartStep(k, inp, dt) {
   if (brk > 0.05 && k.v > 0.5) k.v -= tune.brake * brk * dt;
   else if (brk > 0.05 && acc < 0.1) k.v = Math.max(-tune.reverse_speed, k.v - st.acc * 0.7 * brk * dt);
   else if (acc > 0.05 && k.v < vmax) k.v = Math.min(vmax, k.v + (st.acc * acc + (boosted || k.hardT > 0 ? tune.boost_accel : 0)) * (1 - 0.9 * (k.v / vmax) ** 2) * dt);
-  if (acc <= 0.05 && brk <= 0.05) k.v -= k.v * tune.coast_drag * dt;
+  if (acc <= 0.05 && brk <= 0.05) k.v -= k.v * tune.coast_drag * (1 - tune.weight_coast * (st.wn || 0)) * dt; // a heavy car rolls on further
   if (k.v > vmax) k.v -= (k.v - vmax) * Math.min(1, 2.5 * dt);
   if (out) k.v -= k.v * 2 * dt;
   const rel = angDiff(k.h, p.th), cr = Math.cos(rel);
@@ -546,7 +549,7 @@ function hazardStep(dt) {
     if (!dt) continue;
     for (const k of R.karts) {
       const dx = k.x - h.x, dz = k.z - h.z, d2 = dx * dx + dz * dz; if (Math.abs(k.y - h.y) > 2.5 || k.air > 1.2) continue;
-      if (h.type === 'crosser') { if (d2 < 5.6) { if (k.hardT > 0) continue; if (hitKart(k, 'spin', null, 'HAZARD')) k.v *= 0.6; } }
+      if (h.type === 'crosser') { if (d2 < tune.hazard_hit_radius ** 2) { if (k.hardT > 0) continue; if (hitKart(k, 'spin', null, 'HAZARD')) k.v *= 0.6; } }
       else if (d2 < (0.9 + KART_RADIUS) ** 2 && d2 > 1e-6) { // a bollard: solid
         const d = Math.sqrt(d2), over = 0.9 + KART_RADIUS - d; k.x += dx / d * over; k.z += dz / d * over;
         if (k.bumpCd <= 0) { k.v *= 0.55; k.bumpCd = 0.3; FX.burst(h.x, h.y + 0.8, h.z, 8, 1, 0.7, 0.2, 6); if (k.isPlayer) { sfx('wall'); rumble(0.6, 150); R.cam.shake = Math.max(R.cam.shake, 0.3); } if (k.drift) endDrift(k, false); }

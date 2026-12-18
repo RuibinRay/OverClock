@@ -27,6 +27,13 @@ window.CONFIG = {
   coast_drag: { value: 0.18, min: 0, max: 2, step: 0.05 },           // share of speed lost each second off the throttle
   turn_rate: { value: 1.3, min: 0.5, max: 3, step: 0.05 },          // rad/s at racing speed, no drift
   brake_turn_bonus: { value: 1.35, min: 1, max: 2, step: 0.05 },    // turn rate multiplier while braking
+  turn_speed_loss: { value: 0.3, min: 0, max: 0.7, step: 0.02 },     // share of turn rate lost at top speed (by the square of speed): wider circles when fast
+  grip_slide_from: { value: 0.8, min: 0.3, max: 1, step: 0.02 },     // share of top speed above which full lock pushes past grip
+  grip_slide: { value: 0.05, min: 0, max: 0.3, step: 0.01 },         // share of speed that pushes the car sideways, out of the bend, at full lock and top speed
+  grip_slide_yaw: { value: 0.12, min: 0, max: 0.5, step: 0.01 },      // rad the tail comes round when sliding
+  weight_accel: { value: 0.08, min: 0, max: 0.3, step: 0.01 },        // acceleration lost by the heaviest car (gained by the lightest)
+  weight_turn: { value: 0.06, min: 0, max: 0.3, step: 0.01 },         // turn rate lost by the heaviest car (gained by the lightest)
+  weight_coast: { value: 0.3, min: 0, max: 0.8, step: 0.05 },         // share less speed the heaviest car loses off the throttle
   steer_scrub: { value: 0.1, min: 0, max: 0.5, step: 0.01 },        // share of speed lost each second at full lock near top speed, not drifting
   steer_smooth: { value: 9, min: 2, max: 30, step: 0.5 },           // 1/s, how fast keys reach full lock
 
@@ -40,10 +47,11 @@ window.CONFIG = {
   drift_kick_fade: { value: 3.5, min: 0.5, max: 12, step: 0.25 },     // 1/s, how fast that step-out dies away
   drift_charge_base: { value: 0.7, min: 0.1, max: 3, step: 0.05 },  // charge a second while drifting
   drift_charge_in: { value: 0.6, min: 0, max: 3, step: 0.05 },      // ... more a second steering into the slide
+  drift_charge_grow: { value: 0.3, min: 0, max: 2, step: 0.05 },     // a drift charges this much faster for each second it is held
   drift_release_kick: { value: 1.2, min: 0, max: 6, step: 0.1 },      // m/s added at once per charge tier on release
   drift_tier1: { value: 0.5, min: 0.2, max: 3, step: 0.05 },        // charge for the first spark colour
   drift_tier2: { value: 1.1, min: 0.5, max: 5, step: 0.05 },        // second
-  drift_tier3: { value: 1.9, min: 1, max: 8, step: 0.1 },           // third
+  drift_tier3: { value: 1.7, min: 1, max: 8, step: 0.1 },           // third
   drift_boost1: { value: 0.8, min: 0.1, max: 3, step: 0.05 },       // s of boost on release at tier 1
   drift_boost2: { value: 1.4, min: 0.2, max: 4, step: 0.05 },       // tier 2
   drift_boost3: { value: 2.2, min: 0.3, max: 6, step: 0.05 },       // tier 3
@@ -102,6 +110,7 @@ window.CONFIG = {
   lamp_light_reach: { value: 22, min: 6, max: 60, step: 1 },         // metres a lamp's light reaches
   kart_shadow: { value: 0.8, min: 0, max: 1, step: 0.05 },           // how dark the shadow under each car is
 
+  hazard_hit_radius: { value: 2.1, min: 1, max: 3, step: 0.05 },     // metres from a moving hazard's centre that spins a car
   split_wait: { value: 25, min: 5, max: 120, step: 1 },              // split screen: seconds the other player has to finish after the first does
 
   replay_max_seconds: { value: 600, min: 60, max: 1800, step: 30 },   // the longest race a replay keeps
