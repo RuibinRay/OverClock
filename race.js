@@ -251,13 +251,14 @@ function kartStep(k, inp, dt) {
   if (k.drift && !k.bot) {
     const inward = steer * k.drift;
     rate = k.drift * lerp(tune.drift_turn_wide, tune.drift_turn_tight, (inward + 1) / 2) * st.turn;
-    k.charge += dt * (0.55 + 0.75 * Math.max(0, inward)) * k.mods.charge;
+    k.charge += dt * (tune.drift_charge_base + tune.drift_charge_in * Math.max(0, inward)) * k.mods.charge;
     slipT = k.drift * (tune.drift_slip + tune.drift_slip_steer * inward); // steer in for more angle, out for less
   } else if (k.bot) {
     rate = steer * (k.drift ? tune.drift_turn_tight * 0.92 : tune.turn_rate) * st.turn * lowf;
     if (k.drift) { k.charge += dt * tune.ai_drift_charge; slipT = k.drift * tune.drift_slip; }
   } else {
     rate = steer * tune.turn_rate * st.turn * lowf * (inp.brake > 0.3 && k.v > 4 ? tune.brake_turn_bonus : 1) * (1 - 0.15 * clamp((sp - 22) / 25, 0, 1));
+    const fast = clamp((sp / (st.vmax || 1) - 0.75) / 0.25, 0, 1); if (fast > 0 && !k.flying) k.v -= tune.steer_scrub * Math.abs(steer) * fast * k.v * dt; // near top speed, full lock scrubs speed: a drift is the quick way round
   }
   if (k.drift) {
     const tier = k.charge >= tune.drift_tier3 ? 3 : k.charge >= tune.drift_tier2 ? 2 : k.charge >= tune.drift_tier1 ? 1 : 0;

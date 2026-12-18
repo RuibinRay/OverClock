@@ -35,6 +35,8 @@ After play: next (chose: graphics settings and speed)
 
 After play: improve (chose: split-screen 2 players); then: tese play, fix bug, carreerr mode, all
 
+After play: improve driving test it and list what to improve
+
 **Pitch:** An eight-kart item racer through a rain-soaked neon megacity, where drifting charges your battery and credits buy the kart you win the next cup with.
 
 **Genre:** kart racer (racing sheet, kart feel)
@@ -99,6 +101,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] Painted art from Higgsfield: building facades, district skylines, adverts, asphalt, a garage backdrop, a title picture and a portrait for every driver
 - [x] Nightmare duels: seven Nightmare drivers, each guarding a legendary car (Talon in the rainforest, Zero on the mega map, Wraith on Sky Land, Vanta in the caldera)
 - [x] Battery boost on Shift or X: chips charge it, every kart starts at 45%, an empty battery says how to fill it
+- [x] Driving tuned from a scripted test drive (evidence/iteration-14-driving-test.md): a drift can be held wide past the apex, charge tiers come within a bend, full lock near top speed scrubs a little speed so drifting pays, lifting off and braking are gentler
 - [x] Drift with 3 charge tiers, a slide angle you steer, a step-out as it starts, tyre trails and smoke; battery boost, slipstream, start boost, off-road slowdown, quick reset
 - [x] 9 original items from cubes, weighted to help whoever trails
 - [x] Grand Prix, Quick Race and Time Trial with your own best-lap ghost
@@ -150,6 +153,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - career mode with rivals who remember you · in the slice
 - smarter, fairer rivals by class · in the slice
 - photo mode and replays · in the slice
+- driving improved from a test drive, with a list of what is left · in the slice
 
 ## Keep
 -

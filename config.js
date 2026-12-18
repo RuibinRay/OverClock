@@ -22,25 +22,28 @@ window.CONFIG = {
   sky_kit_light: { value: 1.4, min: 1, max: 4, step: 0.1 },          // how much brighter the Sky Land rock, grass and timber are than their baked colour, against the night light
   sky_kit_glow: { value: 0.2, min: 0, max: 1, step: 0.02 },          // how much the Sky Land pieces glow in their own colour, so cliffs facing down out of the light still show their strata
   accel: { value: 15, min: 4, max: 40, step: 0.5 },                 // m/s^2 from a standstill
-  brake: { value: 34, min: 10, max: 60, step: 1 },                  // m/s^2
+  brake: { value: 26, min: 10, max: 60, step: 1 },                  // m/s^2
   reverse_speed: { value: 8, min: 2, max: 20, step: 0.5 },          // m/s
-  coast_drag: { value: 0.4, min: 0, max: 2, step: 0.05 },           // share of speed lost each second off the throttle
+  coast_drag: { value: 0.18, min: 0, max: 2, step: 0.05 },           // share of speed lost each second off the throttle
   turn_rate: { value: 1.3, min: 0.5, max: 3, step: 0.05 },          // rad/s at racing speed, no drift
   brake_turn_bonus: { value: 1.35, min: 1, max: 2, step: 0.05 },    // turn rate multiplier while braking
+  steer_scrub: { value: 0.1, min: 0, max: 0.5, step: 0.01 },        // share of speed lost each second at full lock near top speed, not drifting
   steer_smooth: { value: 9, min: 2, max: 30, step: 0.5 },           // 1/s, how fast keys reach full lock
 
   // ---- Drift: hold to slide, release for a burst ----------------------------------------
   drift_min_speed: { value: 9, min: 3, max: 30, step: 0.5 },       // m/s needed to start a drift
-  drift_turn_wide: { value: 0.55, min: 0.2, max: 2, step: 0.05 },   // rad/s, steering out of the slide
+  drift_turn_wide: { value: 0.08, min: 0, max: 2, step: 0.01 },   // rad/s, steering out of the slide: near straight, so a drift can be held wide past the apex
   drift_turn_tight: { value: 2.3, min: 1, max: 4, step: 0.05 },    // rad/s, steering into the slide
   drift_slip: { value: 0.36, min: 0, max: 1, step: 0.02 },          // rad the body yaws into the bend, steering straight
   drift_slip_steer: { value: 0.26, min: 0, max: 0.8, step: 0.02 },    // rad more when steering in, less when steering out
   drift_kick: { value: 0.14, min: 0, max: 0.5, step: 0.01 },          // share of speed the tail steps out with as a drift starts
   drift_kick_fade: { value: 3.5, min: 0.5, max: 12, step: 0.25 },     // 1/s, how fast that step-out dies away
+  drift_charge_base: { value: 0.7, min: 0.1, max: 3, step: 0.05 },  // charge a second while drifting
+  drift_charge_in: { value: 0.6, min: 0, max: 3, step: 0.05 },      // ... more a second steering into the slide
   drift_release_kick: { value: 1.2, min: 0, max: 6, step: 0.1 },      // m/s added at once per charge tier on release
-  drift_tier1: { value: 0.6, min: 0.2, max: 3, step: 0.05 },        // charge for the first spark colour
-  drift_tier2: { value: 1.4, min: 0.5, max: 5, step: 0.05 },        // second
-  drift_tier3: { value: 2.4, min: 1, max: 8, step: 0.1 },           // third
+  drift_tier1: { value: 0.5, min: 0.2, max: 3, step: 0.05 },        // charge for the first spark colour
+  drift_tier2: { value: 1.1, min: 0.5, max: 5, step: 0.05 },        // second
+  drift_tier3: { value: 1.9, min: 1, max: 8, step: 0.1 },           // third
   drift_boost1: { value: 0.8, min: 0.1, max: 3, step: 0.05 },       // s of boost on release at tier 1
   drift_boost2: { value: 1.4, min: 0.2, max: 4, step: 0.05 },       // tier 2
   drift_boost3: { value: 2.2, min: 0.3, max: 6, step: 0.05 },       // tier 3
