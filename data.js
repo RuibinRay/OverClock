@@ -244,7 +244,30 @@ const ITEMS = [
   { id: 'emp', name: 'EMP BURST', color: '#c9a6ff', weights: [0, 0, 1, 2, 2, 3, 3, 3] },
   { id: 'hardlight', name: 'HARDLIGHT', color: '#ffffff', weights: [0, 0, 0, 1, 2, 3, 4, 5] },
   { id: 'lance', name: 'ORBITAL LANCE', color: '#ff7a1f', weights: [0, 0, 0, 1, 1, 2, 3, 3] },
+  { id: 'grapple', name: 'GRAPPLE LINE', color: '#ffd24a', weights: [0, 1, 2, 3, 3, 3, 3, 2] },  // tether to the car ahead and get reeled in
+  { id: 'smoke', name: 'SMOKE SCREEN', color: '#a8b4c8', weights: [3, 3, 2, 2, 1, 1, 0, 0] },   // a cloud behind: whoever drives in cannot see
+  { id: 'decoy', name: 'DECOY CUBE', color: '#ff9a3c', weights: [4, 3, 2, 1, 1, 0, 0, 0] },     // a fake item box that spins whoever takes it
+  { id: 'magnet', name: 'CHIP MAGNET', color: '#ffe08a', weights: [1, 2, 2, 2, 2, 2, 1, 1] },   // chips from further away, and battery
+  { id: 'chain', name: 'ION CHAIN', color: '#5affef', weights: [0, 1, 2, 2, 2, 2, 2, 2] },      // lightning through up to three cars ahead: slows, no spin
 ];
+// Weather for a race. auto: the map as it was made. turn, slide and brake scale grip; fog multiplies the
+// map's fog; gusts push cars sideways now and then; lightning flashes the sky.
+const WEATHERS = {
+  auto: { name: 'AUTO', turn: 1, slide: 1, brake: 1 },
+  clear: { name: 'CLEAR', rain: 0, fog: 0.85, turn: 1, slide: 1, brake: 1 },
+  rain: { name: 'RAIN', rain: 1.15, fog: 1.3, turn: 0.93, slide: 1.7, brake: 0.85, wet: true },
+  fog: { name: 'FOG', rain: 0, fog: 4.6, turn: 1, slide: 1, brake: 1, heavyFog: true },
+  storm: { name: 'STORM', rain: 1.7, fog: 1.7, turn: 0.9, slide: 2, brake: 0.8, wet: true, gusts: true, lightning: true },
+  dawn: { name: 'DAWN', rain: 0, fog: 0.75, turn: 1, slide: 1, brake: 1, dawn: true },
+};
+const WEATHER_ORDER = ['auto', 'clear', 'rain', 'fog', 'storm', 'dawn'];
+function weatherTheme(th, id) { // the map's look under a weather
+  const w = WEATHERS[id]; if (!w || id === 'auto') return th;
+  const o = Object.assign({}, th, { rain: w.rain, fogD: th.fogD * w.fog, heavyFog: !!w.heavyFog, lightning: !!w.lightning, dawn: !!w.dawn });
+  if (w.dawn && !th.indoor) Object.assign(o, { skyTop: '#1c2a5e', skyMid: '#ff8f6a', skyLow: '#ffd89a', light: 0xffd2a8, fog: 0x4a3a5a });
+  if (w.heavyFog) Object.assign(o, { fog: 0x5c6170, skyTop: '#3a3e4a', skyMid: '#5c6170', skyLow: '#6e7382' }); // a pale haze, the sky lost in it
+  return o;
+}
 const ITEM_BY_ID = {}; ITEMS.forEach(it => { ITEM_BY_ID[it.id] = it; });
 
 const CUPS = [

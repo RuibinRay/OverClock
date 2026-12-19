@@ -158,7 +158,7 @@ RS.surface = c => {
     m.renderOrder = 1; kill.push(m.geometry); group.add(m);
   }
   // Puddles: still water that mirrors the district (its environment map), in town after rain and on forest mud.
-  const wet = city ? th.rain > 0 : JG;
+  const wet = city ? th.rain > 0 : JG || th.rain > 1; // a storm or a wet race puddles even the sky road
   if (wet && tune.puddles > 0) {
     const N = Math.round(T.L / 30 * tune.puddles * RS.set('road', lowDetail));
     for (let q = 0; q < N; q++) { const d = rnd() * T.L, lat = rnd() < 0.6 ? (rnd() < 0.5 ? -1 : 1) * rr(hw - 3, hw - 0.6) : latIn(2); lay(pud, d, lat, rr(2.5, 6), rr(1.6, 3.6), 12 + (rnd() * 2 | 0), rnd() < 0.5, 0.026); }

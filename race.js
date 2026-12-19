@@ -50,9 +50,10 @@ function makeField(cfg) {
 function newRace(cfg) {
   if (R) endRace();
   reset();
-  const T = GFX.loadTrack(cfg.track), demo = cfg.mode === 'demo', tt = cfg.mode === 'tt', duel = cfg.mode === 'duel' ? DUELS[cfg.duel] : null;
+  const wx = resolveWeather(cfg), T = GFX.loadTrack(cfg.track, wx), demo = cfg.mode === 'demo', tt = cfg.mode === 'tt', duel = cfg.mode === 'duel' ? DUELS[cfg.duel] : null;
   R = {
     cfg, T, def: T.def, demo, tt, duel, t: 0, clock: 0, phase: demo ? 'race' : 'intro', phaseT: 0, laps: demo ? 999 : T.def.mega ? 1 : tune.laps, sections: T.def.mega && !demo ? (T.def.sections || 3) : 0, // a mega map is one long lap, counted in sections
+    weather: wx, wx: WEATHERS[wx] || WEATHERS.auto, gustT: 0, gustOn: 0, gustDir: 1,
     karts: [], ents: [], entId: 0, finished: [], msgs: [], flash: 0, player: null, focus: null, results: null, player2: null, split: false, waitT: 0,
     cubes: T.cubes.map(c => { const p = trackAt(T, c.d, c.lat); return { x: p.x, y: p.y + 1.25, z: p.z, t: 0 }; }),
     chips: T.chips.map(c => { const p = trackAt(T, c.d, c.lat); return { x: p.x, y: p.y + 0.85 + (c.up || 0), z: p.z, t: 0 }; }),
@@ -90,6 +91,12 @@ function newRace(cfg) {
   return R;
 }
 
+function resolveWeather(cfg) { // a cup rolls each race's weather; otherwise the one chosen, or the map's own
+  let w = cfg.weather || 'auto';
+  // The race seed resets every race, so a cup's roll comes from the map and how many races you have run.
+  if (w === 'auto' && cfg.mode === 'gp') { const r = mulberry(1 + cfg.track * 131 + (SAVE.races || 0) * 977)(); w = r < 0.45 ? 'auto' : r < 0.6 ? 'rain' : r < 0.72 ? 'storm' : r < 0.84 ? 'fog' : 'dawn'; }
+  return WEATHERS[w] ? w : 'auto';
+}
 function endRace() {
   if (!R) return;
   R.karts.forEach(k => { GFX.world.remove(k.mesh.group); k.mesh.dispose(); });
@@ -125,6 +132,10 @@ function raceStep(dt) {
       k.aiMul = m;
     }
     R.sayK = k; kartStep(k, inp, dt); R.sayK = null;
+  }
+  if (racing && R.wx.gusts) { // storm: a crosswind now and then, the same for everyone
+    if (R.gustOn > 0) { R.gustOn -= dt; for (const k of R.karts) { if (k.fallT > 0 || k.flying) continue; const s0 = T.pts[k.seg]; k.x += s0.rx * R.gustDir * tune.gust_strength * dt; k.z += s0.rz * R.gustDir * tune.gust_strength * dt; } }
+    else if ((R.gustT -= dt) <= 0) { R.gustT = tune.gust_gap * (0.6 + rng() * 0.8); R.gustOn = tune.gust_time; R.gustDir = rng() < 0.5 ? -1 : 1; say(R.gustDir > 0 ? 'CROSSWIND  \u25B6' : '\u25C0  CROSSWIND', '#bcd0ff', 1.2); }
   }
   if (racing) { collide(); pickups(dt); hazardStep(dt); entsStep(dt); rank(); if (R.rec && !R.results && Math.round(R.t / STEP) % 2 === 0) recordFrame(); }
   else hazardStep(0);
@@ -185,7 +196,7 @@ function aiInput(k, dt) {
   for (const o of R.karts) if (o !== k) { const da = dAhead(T, k.dist, o.dist); if (da > 0 && da < 9 && Math.abs(o.lat - k.lat) < 2.4 && Math.abs(o.y - k.y) < 3 && o.v < k.v + 2) lane += (k.lat >= o.lat ? 1 : -1) * 2.6; }
   for (const h of R.hz) { const da = dAhead(T, k.dist, h.d); if (da > 0 && da < 30 && Math.abs(h.latNow - k.lat) < 3.4) lane += (k.lat >= h.latNow ? 1 : -1) * 3.6; }
   for (const s of R.strips) { const da = dAhead(T, k.dist, s.d0); if (da > -16 && da < 30 && Math.abs(s.lat - k.lat) < s.w + 1.5) lane += (k.lat >= s.lat ? 1 : -1) * (s.w + 1.5); }
-  for (const e of R.ents) if ((e.type === 'mine' || e.type === 'slick') && (e.id + k.idx) % 4) { const da = dAhead(T, k.dist, e.dist); if (da > 0 && da < 24 && Math.abs(e.lat - k.lat) < 3.2) lane += (k.lat >= e.lat ? 1 : -1) * 3.4; }
+  for (const e of R.ents) if ((e.type === 'mine' || e.type === 'slick' || e.type === 'smoke' || (e.type === 'decoy' && ai.smart)) && (e.id + k.idx) % 4) { const da = dAhead(T, k.dist, e.dist); if (da > 0 && da < 24 && Math.abs(e.lat - k.lat) < 3.2) lane += (k.lat >= e.lat ? 1 : -1) * 3.4; }
   const la = T.pts[Math.floor(wrapDist(T, k.dist + look + 16) / T.sp) % T.n], here = T.pts[k.seg];
   if (la.mw > 0.6 || here.mw > 0.6) { // the road splits: commit to a side, hold the middle of that lane
     if (!ai.side) ai.side = here.mw > 0.6 && Math.abs(k.lat) > 1.5 ? Math.sign(k.lat) : (ai.lane + (ai.startRoll - 0.5) * 0.9 >= 0 ? 1 : -1);
@@ -211,6 +222,10 @@ function aiInput(k, dt) {
       else if (id === 'nitro') use = (Math.abs(kFar) < 1 / 120 && (ahead < 25 || k.place > 1)) || (Math.abs(kFar) < 1 / 200) || late; // to pass, or on a long straight
       else if (id === 'firewall') use = threat || late; // a shield is kept for the missile
       else if ((id === 'mine' || id === 'slick') && Math.abs(kNear) > 1 / 60 && behind < 60) use = true; // on the apex, where the car behind must go
+      else if (id === 'grapple') use = (ahead > 8 && ahead < tune.grapple_range * 0.9) || late;
+      else if (id === 'smoke' || id === 'decoy') use = behind < 35 || late;
+      else if (id === 'magnet') use = true;
+      else if (id === 'chain') use = ahead < tune.chain_range || late;
       else if (id === 'seeker') use = ahead < 60 || late;
       else if (id === 'slug') use = (ahead < 45 && aheadLat < 3) || late;
       else if (id === 'mine' || id === 'slick') use = behind < 26 || late;
@@ -227,7 +242,7 @@ function aiInput(k, dt) {
 function kartStep(k, inp, dt) {
   const T = R.T, st = k.stats;
   const v0 = k.v;
-  for (const key of ['invT', 'shieldT', 'hardT', 'slowT', 'stallT', 'padCd', 'bumpCd', 'nearCd', 'resetCd', 'slickT', 'hopT', 'stunCd']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
+  for (const key of ['invT', 'shieldT', 'hardT', 'slowT', 'stallT', 'padCd', 'bumpCd', 'nearCd', 'resetCd', 'slickT', 'hopT', 'stunCd', 'magT', 'smokeT']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
   if (k.fallT > 0) { // off the edge of a gap: drop through the air, then come back on the far side
     k.fallT -= dt; k.vy -= tune.gravity * dt; k.air += k.vy * dt; const fw = k.v * dt; k.x += Math.sin(k.h) * fw; k.z += Math.cos(k.h) * fw; k.v *= 1 - dt * 0.6;
     if (k.fallT <= 0) afterGap(k);
@@ -255,12 +270,12 @@ function kartStep(k, inp, dt) {
     k.driftT = (k.driftT || 0) + dt; k.charge += dt * (tune.drift_charge_base + tune.drift_charge_in * Math.max(0, inward)) * (1 + tune.drift_charge_grow * k.driftT) * k.mods.charge; // a long drift charges faster as it goes
     slipT = k.drift * (tune.drift_slip + tune.drift_slip_steer * inward); // steer in for more angle, out for less
   } else if (k.bot) {
-    rate = steer * (k.drift ? tune.drift_turn_tight * 0.92 : tune.turn_rate * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2)) * st.turn * lowf;
+    rate = steer * (k.drift ? tune.drift_turn_tight * 0.92 : tune.turn_rate * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2)) * st.turn * lowf * R.wx.turn;
     if (k.drift) { k.charge += dt * tune.ai_drift_charge; slipT = k.drift * tune.drift_slip; }
   } else {
-    rate = steer * tune.turn_rate * st.turn * lowf * (inp.brake > 0.3 && k.v > 4 ? tune.brake_turn_bonus : 1) * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2); // the faster, the wider the circle: the tightest bends want a lift, a brake or a drift
+    rate = steer * tune.turn_rate * st.turn * lowf * (inp.brake > 0.3 && k.v > 4 ? tune.brake_turn_bonus : 1) * (1 - tune.turn_speed_loss * Math.min(1.3, sp / (st.vmax || 1)) ** 2) * R.wx.turn; // the faster, the wider the circle (and wider still on a wet road): the tightest bends want a lift, a brake or a drift
     const edge = clamp((sp / (st.vmax || 1) - tune.grip_slide_from) / (1 - tune.grip_slide_from), 0, 1) * Math.abs(steer); // pushed past grip: the car slides a little wide and its tail comes round
-    if (edge > 0 && !k.flying) { const sv = tune.grip_slide * edge * k.v; if (sv > k.slideV) { k.slideV = sv; k.slideDir = -Math.sign(steer); } slipT = Math.sign(steer) * tune.grip_slide_yaw * edge; }
+    if (edge > 0 && !k.flying) { const sv = tune.grip_slide * R.wx.slide * edge * k.v; if (sv > k.slideV) { k.slideV = sv; k.slideDir = -Math.sign(steer); } slipT = Math.sign(steer) * tune.grip_slide_yaw * edge; }
     const fast = clamp((sp / (st.vmax || 1) - 0.75) / 0.25, 0, 1); if (fast > 0 && !k.flying) k.v -= tune.steer_scrub * Math.abs(steer) * fast * k.v * dt; // near top speed, full lock scrubs speed: a drift is the quick way round
   }
   if (k.drift) {
@@ -288,8 +303,9 @@ function kartStep(k, inp, dt) {
   if (boosted) vmax *= 1 + (tune.boost_speed_mult - 1) * k.mods.boost;
   if (k.hardT > 0) vmax *= tune.hardlight_speed;
   if (k.boostT > 0) k.boostT -= dt;
+  if (k.magT > 0) k.battery = Math.min(1, k.battery + tune.magnet_fill * dt); // a chip magnet also charges
   const acc = (k.stallT > 0 || out) ? 0 : inp.accel, brk = out ? 0 : inp.brake;
-  if (brk > 0.05 && k.v > 0.5) k.v -= tune.brake * brk * dt;
+  if (brk > 0.05 && k.v > 0.5) k.v -= tune.brake * R.wx.brake * brk * dt;
   else if (brk > 0.05 && acc < 0.1) k.v = Math.max(-tune.reverse_speed, k.v - st.acc * 0.7 * brk * dt);
   else if (acc > 0.05 && k.v < vmax) k.v = Math.min(vmax, k.v + (st.acc * acc + (boosted || k.hardT > 0 ? tune.boost_accel : 0)) * (1 - 0.9 * (k.v / vmax) ** 2) * dt);
   if (acc <= 0.05 && brk <= 0.05) k.v -= k.v * tune.coast_drag * (1 - tune.weight_coast * (st.wn || 0)) * dt; // a heavy car rolls on further
@@ -450,7 +466,8 @@ function collide() {
 function hitKart(k, kind, src, label) {
   if (k.hardT > 0 || k.invT > 0 || k.spinT > 0) return false;
   if (k.shieldT > 0) { k.shieldT = 0; k.invT = 0.6; FX.burst(k.x, k.y + 0.8, k.z, 16, 0.4, 0.7, 1, 7); if (k.isPlayer) { sfx('shield'); say('FIREWALL HELD', '#6ba8ff'); } return false; }
-  if (kind === 'slick') { k.slickT = tune.slick_time; k.slickDir = k.steer >= 0 ? 1 : -1; if (k.bot) k.slickDir = rng() < 0.5 ? 1 : -1; k.v *= 0.86; if (k.drift) endDrift(k, false); }
+  if (kind === 'slow') { k.slowT = Math.max(k.slowT, tune.chain_slow); k.v *= 0.85; if (k.drift) endDrift(k, false); } // an ion chain: slowed, not spun
+  else if (kind === 'slick') { k.slickT = tune.slick_time; k.slickDir = k.steer >= 0 ? 1 : -1; if (k.bot) k.slickDir = rng() < 0.5 ? 1 : -1; k.v *= 0.86; if (k.drift) endDrift(k, false); }
   else { k.spinT = tune.spin_time * k.mods.spin; k.v *= 0.5; if (k.drift) endDrift(k, false); k.hits++; FX.burst(k.x, k.y + 0.6, k.z, 22, 1, 0.5, 0.2, 9); }
   if (k.isPlayer) { sfx('hit'); rumble(0.9, 320); R.flash = 0.6; R.cam.shake = 0.5; say(label ? 'HIT: ' + label : 'HIT', '#ff6b85'); }
   else if (src && src.isPlayer && src !== k) { say('TAGGED ' + k.name, '#ffd06b', 1.2); sfx('tag'); }
@@ -482,6 +499,13 @@ function useItem(k) {
   else if (id === 'firewall') k.shieldT = tune.firewall_time;
   else if (id === 'emp') { spawnEnt('emp', k, { life: 0.6, y: k.y + 0.8 }); for (const o of R.karts) if (o !== k && (o.x - k.x) ** 2 + (o.z - k.z) ** 2 < tune.emp_radius ** 2 && Math.abs(o.y - k.y) < 5) hitKart(o, 'spin', k, 'EMP BURST'); }
   else if (id === 'hardlight') k.hardT = tune.hardlight_time;
+  else if (id === 'grapple') { const tg = R.order[k.place - 2], da = tg ? dAhead(T, k.dist, tg.dist) : -1; if (tg && da > 3 && da < tune.grapple_range && Math.abs(tg.y - k.y) < 4) { spawnEnt('grapple', k, { target: tg, life: tune.grapple_time }); if (tg.isPlayer) say('GRAPPLED BY ' + k.name, '#ffd24a', 1.4); } else k.boostT = Math.max(k.boostT, tune.nitro_time * 0.5); } // nobody in reach: a short boost instead
+  else if (id === 'smoke') spawnEnt('smoke', k, { x: k.x - fx * 5, y: k.y + 1, z: k.z - fz * 5, dist: wrapDist(T, k.dist - 5), life: tune.smoke_life });
+  else if (id === 'decoy') spawnEnt('decoy', k, { x: k.x - fx * 4.5, y: k.y + 1.25, z: k.z - fz * 4.5, dist: wrapDist(T, k.dist - 4.5), lat: k.lat, life: tune.mine_life });
+  else if (id === 'magnet') k.magT = tune.magnet_time;
+  else if (id === 'chain') { const struck = []; let cur = k; // jump from car to car, ahead first
+    for (let n = 0; n < 3; n++) { let best = null, bd = 1e18; for (const o of R.karts) { if (o === k || struck.includes(o) || o.finished) continue; const d2 = (o.x - cur.x) ** 2 + (o.z - cur.z) ** 2, reach = n ? tune.chain_jump : tune.chain_range; if (d2 < reach * reach && d2 < bd && (n || dAhead(T, k.dist, o.dist) > 0) && Math.abs(o.y - cur.y) < 5) { bd = d2; best = o; } } if (!best) break; struck.push(best); cur = best; }
+    if (struck.length) { struck.forEach(o => hitKart(o, 'slow', k, 'ION CHAIN')); spawnEnt('chain', k, { pts: [k].concat(struck).map(q => [q.x, q.y + 0.9, q.z]), life: 0.45 }); } else k.boostT = Math.max(k.boostT, tune.nitro_time * 0.5); }
   else if (id === 'lance') { const tg = R.order[0] === k ? R.order[1] : R.order[0]; if (tg) { spawnEnt('lance', k, { target: tg, x: tg.x, y: tg.y, z: tg.z, life: tune.lance_delay + 0.5 }); if (tg.isPlayer) { say('ORBITAL LANCE LOCKED ON YOU', '#ff7a1f', 2); sfx('alarm'); } } }
   if (k.isPlayer) sfx(id === 'nitro' ? 'boost' : id === 'firewall' || id === 'hardlight' ? 'power' : id === 'emp' ? 'emp' : 'fire');
 }
@@ -518,6 +542,14 @@ function entsStep(dt) {
         if (R.player && (R.player.x - e.x) ** 2 + (R.player.z - e.z) ** 2 < 900) R.cam.shake = Math.max(R.cam.shake, 0.6);
       }
     } else if (e.type === 'emp') { e.x = e.owner.x; e.z = e.owner.z; e.y = e.owner.y + 0.8; }
+    else if (e.type === 'grapple') { // reeled in toward the car ahead
+      const o = e.owner, tg = e.target; if (!tg || tg.finished || o.spinT > 0 || dAhead(T, o.dist, tg.dist) < 4 || dAhead(T, o.dist, tg.dist) > tune.grapple_range * 1.3) { e.dead = true; if (o.spinT <= 0) o.boostT = Math.max(o.boostT, 0.6); continue; }
+      o.v = Math.min(o.v + tune.grapple_pull * dt, o.stats.vmax * 1.3); o.h += clamp(angDiff(Math.atan2(tg.x - o.x, tg.z - o.z), o.h), -0.9 * dt, 0.9 * dt); e.x = o.x; e.y = o.y + 0.9; e.z = o.z;
+    } else if (e.type === 'smoke') { // a cloud: blind inside it
+      for (const o of R.karts) if ((o.x - e.x) ** 2 + (o.z - e.z) ** 2 < tune.smoke_radius ** 2 && Math.abs(o.y - e.y) < 4 && (o !== e.owner || e.t > 1.5)) { o.smokeT = 0.9; o.v -= o.v * 0.25 * dt; if (o.bot && !(o.ai.errT > 0) && rng() < 0.08) { o.ai.err = 'twitch'; o.ai.errT = 0.4; o.ai.errS = rng() < 0.5 ? -1 : 1; } }
+    } else if (e.type === 'decoy') {
+      if (e.t > 0.5) for (const o of R.karts) if ((o.x - e.x) ** 2 + (o.z - e.z) ** 2 < 5.3 && Math.abs(o.y + 1.2 - e.y) < 2.5) { hitKart(o, 'spin', e.owner, 'DECOY CUBE'); e.dead = true; FX.burst(e.x, e.y, e.z, 20, 1, 0.55, 0.2, 9); break; }
+    }
   }
   if (R.ents.some(e => e.dead)) R.ents = R.ents.filter(e => { if (e.dead) { GFX.world.remove(e.mesh); e.mesh.userData.dispose(); } return !e.dead; });
 }
@@ -536,7 +568,7 @@ function pickups(dt) {
   for (const p of [R.player, R.player2]) { if (!p || p.finished) continue; // chips for each human
   for (const c of R.chips) {
     if (c.t > 0) continue;
-    if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < 4 * p.mods.magnet ** 2 && Math.abs(p.y + p.air + 0.8 - c.y) < 2.2) { c.t = tune.chip_respawn; if (!R.tt) p.credits += tune.chip_value; p.battery = Math.min(1, p.battery + tune.battery_chip_fill * p.stats.cell); sfx('chip'); FX.burst(c.x, c.y, c.z, 6, 1, 0.8, 0.2, 4); }
+    if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < 4 * (p.mods.magnet * (p.magT > 0 ? tune.magnet_mult : 1)) ** 2 && Math.abs(p.y + p.air + 0.8 - c.y) < 2.2) { c.t = tune.chip_respawn; if (!R.tt) p.credits += tune.chip_value; p.battery = Math.min(1, p.battery + tune.battery_chip_fill * p.stats.cell); sfx('chip'); FX.burst(c.x, c.y, c.z, 6, 1, 0.8, 0.2, 4); }
   }
   }
 }

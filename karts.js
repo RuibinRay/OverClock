@@ -673,6 +673,16 @@ function makeItemMesh(kind) {
   } else if (kind === 'lance') {
     g.userData.ring = add(new THREE.RingGeometry(0.8, 1, 32), basic(0xff7a1f, { transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }), 0, 0.08, 0, -Math.PI / 2);
     g.userData.beam = add(new THREE.CylinderGeometry(1, 1, 400, 12, 1, true), basic(0xffc27a, { transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, 200, 0); g.userData.beam.visible = false;
+  } else if (kind === 'grapple') { // a tether: stretched from the car to the one it hooked
+    const mat = basic(0xffd24a); const c = add(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), mat, 0, 0, 0.5, Math.PI / 2); c.userData = {}; add(new THREE.ConeGeometry(0.22, 0.4, 6), mat, 0, 0, 1, Math.PI / 2);
+  } else if (kind === 'smoke') { // a cloud of grey puffs
+    const mat = basic(0x8a94a8, { transparent: true, opacity: 0.55, depthWrite: false }); g.userData.mat = mat;
+    for (let q = 0; q < 9; q++) { const a = q * 2.4, r = q ? 2.2 + (q % 3) * 1.6 : 0; const p = add(new THREE.SphereGeometry(2.4 + (q % 4) * 0.5, 12, 8), mat, Math.cos(a) * r, 1 + (q % 3) * 0.8, Math.sin(a) * r); p.renderOrder = 3; }
+  } else if (kind === 'decoy') { // an item box, almost: the gem inside is red, not cyan
+    add(new THREE.BoxGeometry(1.5, 1.5, 1.5), basic(0xffb020, { transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.5, 1.5, 1.5)), new THREE.LineBasicMaterial({ color: 0xffc070, toneMapped: false })));
+    add(new THREE.OctahedronGeometry(0.42), basic(0xff3b3b));
+  } else if (kind === 'chain') { g.userData.mat = new THREE.LineBasicMaterial({ color: 0x5affef, transparent: true, toneMapped: false }); // the bolts are drawn when the strike is known
   } else if (kind === 'emp') {
     add(new THREE.SphereGeometry(1, 20, 12), basic(0xc9a6ff, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     add(new THREE.TorusGeometry(1, 0.03, 6, 40), basic(0xffffff), 0, 0.2, 0, Math.PI / 2);

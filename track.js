@@ -347,7 +347,7 @@ function ribbonGeo(T, latA, latB, yA, yB, uA, uB, vRep) {
 
 // Builds everything you see around one track. Returns the group, an update and a dispose.
 function buildTrackWorld(T, renderer, lowDetail) {
-  const th = T.def.theme, rnd = mulberry(T.def.id.length * 7919 + T.n), group = new THREE.Group();
+  const th = T.theme || T.def.theme, rnd = mulberry(T.def.id.length * 7919 + T.n), group = new THREE.Group(); // T.theme: the map under this race's weather
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const tx = makeTextures(th, rnd, aniso), kill = [], mats = {}, DA = DISTRICT_ART[th.decor] || DISTRICT_ART.bazaar, JG = th.decor === 'jungle', SKY = th.decor === 'sky', animPre = []; let disposed = false;
   // A city track may run through rainforest for part of its lap (def.jungleZone): inJ says where.
@@ -1089,6 +1089,12 @@ function buildTrackWorld(T, renderer, lowDetail) {
   const key = new THREE.DirectionalLight(th.light, 0.5); key.position.set(-30, 200, 20); group.add(key);
   const rim = new THREE.DirectionalLight(th.neonL, 0.28); rim.position.set(80, 30, -60); group.add(rim);
   const rim2 = new THREE.DirectionalLight(th.neonR, 0.22); rim2.position.set(-80, 24, 70); group.add(rim2);
+  if (th.dawn) { hemi.intensity = 1.9; key.intensity = 1.3; key.position.set(-200, 60, 40); } // a low warm sun
+  if (th.heavyFog) far.visible = false; // the far skyline is lost in it
+  if (th.lightning) { // a storm: flashes, doubled, every few seconds
+    const strikes = []; let t0 = 2.5; for (let q = 0; q < 120; q++) { t0 += 4 + rnd() * 7; strikes.push(t0); } const h0 = hemi.intensity, span = strikes[strikes.length - 1];
+    animPre.push(time => { const tt = time % span; let f = 0; for (const st of strikes) { if (st > tt) break; const d = tt - st; if (d < 0.5) f = d < 0.07 || (d > 0.16 && d < 0.24) ? 1 : 0; } hemi.intensity = h0 + f * 3.2; sky.material.color.setScalar(1 + f * 1.4); });
+  }
 
   // ---- Things that move: start lights, sky traffic, searchlights, a moon, a giant hologram ----
   const anim = animPre;
@@ -1120,7 +1126,7 @@ function buildTrackWorld(T, renderer, lowDetail) {
     for (let q = 0; q < 4; q++) { const a = q * TAU / 4 + rnd(), r = rr(150, 260), m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: q % 2 ? th.neonL : th.neonR, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.position.set(T.cx + Math.sin(a) * r, th.clouds ? gy + 40 : 20, T.cz + Math.cos(a) * r); m.renderOrder = 1; group.add(m); anim.push(time => { m.rotation.set(Math.sin(time * 0.31 + q * 1.7) * 0.5, 0, Math.cos(time * 0.23 + q * 2.3) * 0.5); }); }
     const holo = new THREE.Mesh(track(new THREE.IcosahedronGeometry(48, 1)), new THREE.MeshBasicMaterial({ color: th.accent, wireframe: true, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); const ha = rnd() * TAU; holo.position.set(T.cx + Math.sin(ha) * 300, (th.clouds ? 60 : th.bH[1]) + 80, T.cz + Math.cos(ha) * 300); group.add(holo); anim.push(time => { holo.rotation.set(time * 0.07, time * 0.11, 0); });
   }
-  if (!th.indoor) { // a moon low in the haze
+  if (!th.indoor && !th.heavyFog) { // a moon low in the haze
     const moonTex = canvasTex(256, 256, (g, w, h) => { const q = g.createRadialGradient(110, 100, 10, 128, 128, 126); q.addColorStop(0, '#ffffff'); q.addColorStop(0.55, th.skyLow); q.addColorStop(0.97, th.skyMid); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); for (let c = 0; c < 14; c++) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + rnd() * 0.1) + ')'; g.beginPath(); g.arc(40 + rnd() * 176, 40 + rnd() * 176, 6 + rnd() * 20, 0, TAU); g.fill(); } }, { clamp: true });
     const moon = new THREE.Mesh(track(new THREE.CircleGeometry(170, 40)), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, opacity: 0.75, fog: false, depthWrite: false, toneMapped: false })); moon.renderOrder = -9.5; group.add(moon); kill.push(moonTex);
     const ma = rnd() * TAU; anim.push((time, cam) => { moon.position.set(cam.x + Math.sin(ma) * 1500, cam.y + 430, cam.z + Math.cos(ma) * 1500); moon.lookAt(cam.x, cam.y, cam.z); });

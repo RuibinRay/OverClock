@@ -136,10 +136,10 @@ const GFX = {
   },
 
   // ---- Tracks ----
-  loadTrack(idx) {
-    const def = TRACKS[idx];
-    if (this.trackIdx === idx && this.T) return this.T;
-    const T = sampleTrack(def, tune.road_half_width, tune.shoulder); this.T = T; this.trackIdx = idx;
+  loadTrack(idx, weather) {
+    const def = TRACKS[idx], wx = weather || 'auto';
+    if (this.trackIdx === idx && this.T && this.wx === wx) return this.T;
+    const T = sampleTrack(def, tune.road_half_width, tune.shoulder); this.T = T; this.trackIdx = idx; this.wx = wx; T.theme = weatherTheme(def.theme, wx); // the map's look under this race's weather
     if (!this.ok) return T;
     if (this.tw) { this.world.remove(this.tw.group); this.tw.dispose(); }
     this.tw = buildTrackWorld(T, this.renderer, CHEAP || GS.scenery < 0.75);
@@ -221,6 +221,11 @@ const GFX = {
       else if (e.type === 'slick') m.scale.set(tune.slick_radius, 1, tune.slick_radius);
       else if (e.type === 'lance') { const r = tune.lance_radius * (e.struck ? 1 : 0.4 + 0.6 * clamp(e.t / tune.lance_delay, 0, 1)); m.userData.ring.scale.set(r, r, 1); m.userData.ring.rotation.z = time * 3; m.userData.beam.visible = !!e.struck; m.userData.beam.scale.set(tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1)), 1, tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1))); }
       else if (e.type === 'emp') { const r = tune.emp_radius * clamp(e.t / 0.6, 0.02, 1); m.scale.set(r, r * 0.5, r); }
+      else if (e.type === 'grapple' && e.target) { const o = e.owner, tg = e.target; m.position.set(o.x, o.y + 0.9, o.z); m.scale.set(1, 1, Math.max(0.1, Math.hypot(tg.x - o.x, tg.y - o.y, tg.z - o.z))); m.lookAt(tg.x, tg.y + 0.9, tg.z); }
+      else if (e.type === 'smoke') { m.scale.setScalar(Math.min(1, e.t * 2) * tune.smoke_radius / 7); m.rotation.y = time * 0.15; m.userData.mat.opacity = 0.55 * clamp((tune.smoke_life - e.t) / 1.5, 0, 1); }
+      else if (e.type === 'decoy') { m.rotation.set(time * 0.9, time * 1.3, 0); m.position.y = e.y + Math.sin(time * 2.2) * 0.15; }
+      else if (e.type === 'chain') { if (!m.userData.built) { m.userData.built = true; const P = []; e.pts.forEach((a, i) => { if (!i) return; const b = e.pts[i - 1]; for (let q = 0; q < 8; q++) { const u0 = q / 8, u1 = (q + 1) / 8, j = (u, n) => (u > 0 && u < 1 ? Math.sin(n * 12.9898 + u * 78.233) * 0.9 : 0); for (const u of [u0, u1]) P.push(lerp(b[0], a[0], u) + j(u, i) - e.x, lerp(b[1], a[1], u) + j(u, i + 3) * 0.6 - e.y, lerp(b[2], a[2], u) + j(u, i + 7) - e.z); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); m.add(new THREE.LineSegments(g, m.userData.mat)); }
+        m.userData.mat.opacity = clamp(1 - e.t / 0.45, 0, 1); }
     }
     const o = this.objs;
     if (o) {

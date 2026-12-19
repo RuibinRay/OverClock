@@ -39,6 +39,8 @@ After play: improve driving test it and list what to improve
 
 After play: Yes, fix them (the five left on the list)
 
+After play: next (chose: new items and weather)
+
 **Pitch:** An eight-kart item racer through a rain-soaked neon megacity, where drifting charges your battery and credits buy the kart you win the next cup with.
 
 **Genre:** kart racer (racing sheet, kart feel)
@@ -105,7 +107,8 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] Battery boost on Shift or X: chips charge it, every kart starts at 45%, an empty battery says how to fill it
 - [x] Driving tuned from a scripted test drive (evidence/iteration-14-driving-test.md): a drift can be held wide past the apex, charge tiers come within a bend, full lock near top speed scrubs a little speed so drifting pays, lifting off and braking are gentler; weight now matters (heavy cars pick up and turn slower but roll on further), the turning circle widens with speed so the tightest bends want a lift or a drift, a car pushed past grip slides a little wide, a long drift charges faster so the third tier comes, and moving hazards are warned by amber bars across the road
 - [x] Drift with 3 charge tiers, a slide angle you steer, a step-out as it starts, tyre trails and smoke; battery boost, slipstream, start boost, off-road slowdown, quick reset
-- [x] 9 original items from cubes, weighted to help whoever trails
+- [x] 14 original items from cubes, weighted to help whoever trails; new: Grapple Line (tether to the car ahead and get reeled in), Smoke Screen (a cloud behind that blinds), Decoy Cube (a fake item box that spins), Chip Magnet (chips from further away, and battery), Ion Chain (lightning through up to three cars ahead: slowed, not spun)
+- [x] Weather for any race: clear, rain (less grip, longer braking, puddles), fog (a pale haze), storm (heavy rain, lightning, crosswind gusts), dawn (a low warm sun); chosen on the setup screen, rolled for each race of a cup
 - [x] Grand Prix, Quick Race and Time Trial with your own best-lap ghost
 - [x] 3 speed classes: Street, Pro, Apex
 - [x] HUD: place, lap, timer, minimap, item slot, battery, wrong-way warning; results and podium
@@ -156,6 +159,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - smarter, fairer rivals by class · in the slice
 - photo mode and replays · in the slice
 - driving improved from a test drive, with a list of what is left · in the slice
+- new items and weather · in the slice
 
 ## Keep
 -

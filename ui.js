@@ -125,6 +125,11 @@ function itemIcon(id, x, y, s) {
   else if (id === 'slick') { ctx.beginPath(); ctx.ellipse(0, 16, 30, 11, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, -30); ctx.bezierCurveTo(16, -8, 12, 2, 0, 2); ctx.bezierCurveTo(-12, 2, -16, -8, 0, -30); ctx.fill(); }
   else if (id === 'firewall') { ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(26, -18); ctx.lineTo(22, 12); ctx.lineTo(0, 30); ctx.lineTo(-22, 12); ctx.lineTo(-26, -18); ctx.closePath(); ctx.stroke(); ctx.fillRect(-10, -8, 20, 6); ctx.fillRect(-10, 4, 20, 6); }
   else if (id === 'emp') { for (const r of [10, 20, 30]) { ctx.beginPath(); ctx.arc(0, 0, r, -0.6, 2.2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r, 2.8, 5.3); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); ctx.fill(); }
+  else if (id === 'grapple') { ctx.beginPath(); ctx.moveTo(-26, 26); ctx.lineTo(14, -14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(14, -28); ctx.lineTo(14, -14); ctx.lineTo(28, -14); ctx.stroke(); ctx.beginPath(); ctx.arc(14, -14, 8, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke(); ctx.fillRect(-30, 22, 8, 8); }
+  else if (id === 'smoke') { for (const q of [[-12, 6, 13], [8, 2, 15], [0, -12, 12], [16, 14, 10], [-16, -8, 9]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); } }
+  else if (id === 'decoy') { ctx.strokeRect(-22, -22, 44, 44); ctx.font = '900 34px ' + UI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 2); ctx.beginPath(); ctx.moveTo(18, -30); ctx.lineTo(30, -18); ctx.stroke(); }
+  else if (id === 'magnet') { ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, -2, 17, Math.PI, 0); ctx.stroke(); ctx.lineWidth = 4; ctx.fillRect(-21, -2, 9, 18); ctx.fillRect(12, -2, 9, 18); ctx.fillStyle = '#ffffff'; ctx.fillRect(-21, 14, 9, 6); ctx.fillRect(12, 14, 9, 6); }
+  else if (id === 'chain') { ctx.beginPath(); ctx.moveTo(-28, -24); ctx.lineTo(-6, -6); ctx.lineTo(-14, 2); ctx.lineTo(8, 14); ctx.lineTo(0, 20); ctx.lineTo(28, 28); ctx.stroke(); for (const q of [[-28, -24], [-14, 2], [0, 20]]) { ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, TAU); ctx.fill(); } }
   else if (id === 'hardlight') { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 9 : 32; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); }
   else { ctx.fillRect(-5, -34, 10, 44); ctx.beginPath(); ctx.ellipse(0, 20, 28, 10, 0, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(0, 4); ctx.lineTo(14, -12); ctx.stroke(); }
   ctx.restore();
@@ -227,6 +232,7 @@ function drawHUD() {
     for (let i = 0; i < 22; i++) { const a = vr() * TAU, r0 = 330 + vr() * 260, r1 = r0 + 60 + vr() * 160; ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0 * (W / 1280), H / 2 + Math.sin(a) * r0 * 0.62); ctx.lineTo(W / 2 + Math.cos(a) * r1 * (W / 1280), H / 2 + Math.sin(a) * r1 * 0.62); ctx.stroke(); }
   }
   if (R.flash > 0) { ctx.fillStyle = `rgba(255,50,80,${R.flash * 0.4})`; ctx.fillRect(0, 0, W, H); }
+  if (p.smokeT > 0) { ctx.fillStyle = `rgba(150,158,176,${Math.min(0.82, p.smokeT * 0.95)})`; ctx.fillRect(0, 0, W, H); } // inside a smoke screen: you cannot see
 
   // Place, lap, time.
   panel(20, 16, 268, 116);
@@ -261,7 +267,7 @@ function drawHUD() {
   // Messages.
   R.msgs.filter(m => !m.owner || m.owner === R.player).forEach((m, i) => { ctx.globalAlpha = clamp(m.t * 3, 0, 1); label(m.text, W / 2, 196 + i * 40, 30, m.color, 'center', 'italic 900', m.color); ctx.globalAlpha = 1; });
   if (p.wrongT > 1 && Math.floor(R.clock * 4) % 2 === 0) label('WRONG WAY', W / 2, 330, 54, '#ff4a66', 'center', 'italic 900', '#ff0030');
-  if (R.phase === 'intro') { panel(W / 2 - 330, H - 250, 660, 112, hexCss(R.def.theme.neonL)); label(R.def.name, W / 2, H - 212, 48, COL.text, 'center', 'italic 900', hexCss(R.def.theme.neonL)); label(R.def.tag, W / 2, H - 166, 19, COL.dim, 'center', '600'); }
+  if (R.phase === 'intro') { panel(W / 2 - 330, H - 250, 660, 112, hexCss(R.def.theme.neonL)); label(R.def.name, W / 2, H - 212, 48, COL.text, 'center', 'italic 900', hexCss(R.def.theme.neonL)); label(R.def.tag, W / 2, H - 166, 19, COL.dim, 'center', '600'); if (R.weather !== 'auto') label(WEATHERS[R.weather].name, W / 2 + 312, H - 226, 16, '#bcd0ff', 'right', '900'); }
   if (R.phase === 'count') { const n = 3 - Math.floor(R.phaseT), f = R.phaseT % 1; ctx.globalAlpha = 1 - f * 0.6; label(String(Math.max(1, n)), W / 2, 300, 170 + f * 60, n === 1 ? COL.amber : COL.text, 'center', 'italic 900', COL.mag); ctx.globalAlpha = 1; }
   if (R.phase === 'race' && R.phaseT < 0.9 && R.t < 1) label('GO', W / 2, 300, 190, COL.green, 'center', 'italic 900', COL.green);
   if (R.phase === 'intro' || R.phase === 'count') {
@@ -364,7 +370,7 @@ function cycOwned(kind, d) { const own = POOL[kind].filter(q => owned(kind, q.id
 function cycP2(kind, d) { const own = POOL[kind].filter(q => owned(kind, q.id)), cur = p2Pick()[kind === 'kart' ? 'kartId' : 'heroId'], i = own.findIndex(q => q.id === cur); SAVE[kind === 'kart' ? 'p2kart' : 'p2hero'] = own[(i + d + own.length) % own.length].id; storeSave(); }
 function setupLock() { const s = UI.setup; if (!classOpen(s.cls)) return CLASSES[s.cls].name + ' CLASS OPENS AT ' + CLASSES[s.cls].needWins + ' WINS'; if (s.mode === 'gp') return cupOpen(s.cup) ? '' : cupLockText(CUPS[s.cup]); return trackLock(s.track); }
 function setupItems() {
-  const s = UI.setup, x = 56, w = 500, lock = setupLock(), kd = defOf('kart', SAVE.kart), hd = heroOf(SAVE.hero);
+  const s = UI.setup, x = 56, w = 500, lock = setupLock(), kd = defOf('kart', SAVE.kart), hd = heroOf(SAVE.hero), wi = WEATHER_ORDER.indexOf(s.weather || 'auto'), wset = d => { s.weather = WEATHER_ORDER[(wi + d + WEATHER_ORDER.length) % WEATHER_ORDER.length]; };
   return [backItem(setupBack),
     { x, y: 126, w, h: 54, label: 'CLASS', value: CLASSES[s.cls].name, locked: !classOpen(s.cls), left: () => cyc('cls', -1, CLASSES.length), right: () => cyc('cls', 1, CLASSES.length) },
     s.mode === 'gp' ? { x, y: 188, w, h: 54, label: 'CUP', value: CUPS[s.cup].name, locked: !cupOpen(s.cup), left: () => cyc('cup', -1, CUPS.length), right: () => cyc('cup', 1, CUPS.length) }
@@ -372,7 +378,8 @@ function setupItems() {
     { x, y: 250, w, h: 54, label: s.mode === 'versus' ? 'P1 CAR' : 'CAR', value: kd.name, left: () => cycOwned('kart', -1), right: () => cycOwned('kart', 1) },
     { x, y: 312, w, h: 54, label: s.mode === 'versus' ? 'P1 DRIVER' : 'DRIVER', value: hd.name, left: () => cycOwned('hero', -1), right: () => cycOwned('hero', 1) },
     ...(s.mode === 'versus' ? [{ x, y: 374, w, h: 54, label: 'P2 CAR', value: defOf('kart', p2Pick().kartId).name, left: () => cycP2('kart', -1), right: () => cycP2('kart', 1) }, { x, y: 436, w, h: 54, label: 'P2 DRIVER', value: heroOf(p2Pick().heroId).name, left: () => cycP2('hero', -1), right: () => cycP2('hero', 1) }] : []),
-    { x, y: 520, w, h: 66, label: lock ? 'LOCKED' : 'START', center: true, size: 32, primary: true, locked: !!lock, ok: () => { if (lock) { sfx('deny'); toast(lock, true); } else { sfx('ok'); startRace(s.mode, s.cls, s.mode === 'gp' ? s.cup : s.track); } } }];
+    { x, y: 520, w, h: 66, label: lock ? 'LOCKED' : 'START', center: true, size: 32, primary: true, locked: !!lock, ok: () => { if (lock) { sfx('deny'); toast(lock, true); } else { sfx('ok'); startRace(s.mode, s.cls, s.mode === 'gp' ? s.cup : s.track); } } },
+    { x: W - 356, y: H - 384, w: 316, h: 52, label: 'WEATHER', value: s.weather && s.weather !== 'auto' ? WEATHERS[s.weather].name : s.mode === 'gp' ? 'AUTO: EACH RACE ROLLS' : 'AUTO: THE MAP\'S OWN', size: s.weather && s.weather !== 'auto' ? 20 : 13, left: () => wset(-1), right: () => wset(1) }];
 }
 
 // ---- Map select: every map as a card, with what is on it -----------------------------------

@@ -174,7 +174,8 @@ let LAST = null;    // the last race's set-up, to run it again
 function p2Pick() { const k = SAVE.p2kart && owned('kart', SAVE.p2kart) ? SAVE.p2kart : (SAVE.karts.find(id => id !== SAVE.kart) || SAVE.kart), h = SAVE.p2hero && owned('hero', SAVE.p2hero) ? SAVE.p2hero : SAVE.hero; return { kartId: k, heroId: h }; }
 function startRace(mode, cls, trackOrCup) {
   const base = { cls, kartId: SAVE.kart, heroId: SAVE.hero, paint: SAVE.paint };
-  if (mode === 'versus') base.p2 = p2Pick(); // two players: the second picks their own car and driver
+  if (mode === 'versus') base.p2 = p2Pick();
+  base.weather = (typeof UI !== 'undefined' && UI.setup.weather) || 'auto'; // a cup with AUTO rolls its own each race // two players: the second picks their own car and driver
   if (mode === 'gp') { GP = { cup: trackOrCup, cls, race: 0, points: {}, racers: null, done: null }; LAST = Object.assign({ mode, track: CUPS[trackOrCup].tracks[0] }, base); }
   else { GP = null; LAST = Object.assign({ mode, track: trackOrCup }, base); }
   newRace(LAST); scene = 'play';

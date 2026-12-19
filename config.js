@@ -117,6 +117,22 @@ window.CONFIG = {
   replay_tv_spacing: { value: 70, min: 20, max: 300, step: 5 },        // metres between the replay's trackside TV cameras
   photo_range: { value: 120, min: 20, max: 500, step: 5 },             // metres photo mode's camera may fly from the car in focus
 
+  // ---- New items and weather --------------------------------------------------------------
+  grapple_range: { value: 70, min: 10, max: 200, step: 5 },         // metres ahead a grapple line reaches
+  grapple_time: { value: 2.2, min: 0.5, max: 6, step: 0.1 },         // seconds you are reeled in
+  grapple_pull: { value: 30, min: 0, max: 80, step: 1 },             // m/s^2 the line adds, up to 1.3 times top speed
+  smoke_life: { value: 7, min: 1, max: 20, step: 0.5 },              // seconds a smoke screen hangs
+  smoke_radius: { value: 7, min: 2, max: 20, step: 0.5 },            // metres of it
+  magnet_time: { value: 8, min: 1, max: 20, step: 0.5 },             // seconds a chip magnet works
+  magnet_mult: { value: 4, min: 1, max: 10, step: 0.5 },             // times further it pulls chips from
+  magnet_fill: { value: 0.05, min: 0, max: 0.3, step: 0.01 },        // battery a second it charges
+  chain_range: { value: 45, min: 10, max: 120, step: 5 },            // metres to the first car an ion chain strikes
+  chain_jump: { value: 25, min: 5, max: 80, step: 1 },               // metres it jumps on from there, up to three cars
+  chain_slow: { value: 1.6, min: 0.2, max: 5, step: 0.1 },           // seconds each struck car is slowed
+  gust_strength: { value: 2.2, min: 0, max: 8, step: 0.1 },          // storm: m/s a crosswind pushes a car sideways
+  gust_time: { value: 1.4, min: 0.2, max: 4, step: 0.1 },            // storm: seconds a gust blows
+  gust_gap: { value: 8, min: 2, max: 30, step: 0.5 },                // storm: seconds between gusts, on average
+
   // ---- Hits ------------------------------------------------------------------------------
   spin_time: { value: 1.1, min: 0.3, max: 4, step: 0.05 },         // s out of control after a hit
   slick_time: { value: 0.9, min: 0.2, max: 3, step: 0.05 },         // s sliding on coolant
