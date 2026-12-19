@@ -75,6 +75,7 @@ function newRace(cfg) {
       air: 0, vy: 0, flying: false, onRamp: false, trick: false, sec: 1, t0: 0, fallT: 0,
       steer: 0, sv: 0, drift: 0, charge: 0, tier: 0, hopT: 0, slip: 0, slideV: 0, slideDir: 0, boostT: 0, burning: false, battery: tune.battery_start, boostHeld: false, accVis: 0, braking: false, thr: 0, skid: [null, null],
       item: null, itemN: 0, roulT: 0, holdT: 0, spinT: 0, spinA: 0, slickT: 0, slickDir: 0, invT: 0, shieldT: 0, hardT: 0, slowT: 0, stallT: 0, stunCd: 0,
+      heat: 0, ocOn: false, hotT: 0, redOn: false, ab: tune.ab_start, abReady: false, phaseT: 0, bulT: 0,
       slipT: 0, slipOn: false, offroad: false, wrongT: 0, stuckT: 0, padCd: 0, bumpCd: 0, nearCd: 0, resetCd: 0, revT: 0, rev: 0, wheelA: 0,
       finished: false, finishTime: 0, lapStart: 0, lapTimes: [], credits: 0, aiMul: 1, hits: 0,
       ai: { lane: ((slot * 5) % 7) / 3 - 1, laneNow: lat, burn: false, inp: { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false, corner: false, cornerSign: 0 }, startRoll: rng() },
@@ -164,18 +165,18 @@ function syncState() {
   const p = R.player;
   state.t = R.clock; state.mode = R.cfg.mode; state.track = R.def.id; state.phase = R.phase; state.time = R.t;
   if (p) {
-    state.place = p.place; state.lap = clamp(p.lap, 1, R.laps); state.laps = R.laps; state.speed = Math.round(p.v * 3.6); state.battery = Math.round(p.battery * 100) / 100;
+    state.place = p.place; state.lap = clamp(p.lap, 1, R.laps); state.laps = R.laps; state.speed = Math.round(p.v * 3.6); state.battery = Math.round(p.battery * 100) / 100; state.heat = Math.round(p.heat * 100) / 100; state.ab = Math.round(p.ab * 100) / 100;
     state.item = p.item || ''; state.credits = p.credits; state.finished = p.finished; state.x = Math.round(p.x * 10) / 10; state.z = Math.round(p.z * 10) / 10; state.score = p.credits;
     state.goal = !!(p.finished && p.place === 1);
   }
 }
 
 // ---- The player's hands -----------------------------------------------------------------
-const PIN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false }, PIN2 = Object.assign({}, PIN);
+const PIN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, reset: false, ab: false, oc: false }, PIN2 = Object.assign({}, PIN);
 function playerInput(k, dt) { // in split screen each player has their own half of the keyboard, or their own controller
   const I = k.p2 ? IN2 : R.split ? IN1 : IN, P = k.p2 ? PIN2 : PIN, rate = tune.steer_smooth * (I.analog ? 3 : 1) * dt;
   k.steer += clamp(I.steer - k.steer, -rate, rate);
-  P.steer = k.steer; P.accel = I.accel; P.brake = I.brake; P.drift = I.drift; P.boost = I.boost; P.item = I.item; P.reset = I.reset;
+  P.steer = k.steer; P.accel = I.accel; P.brake = I.brake; P.drift = I.drift; P.boost = I.boost; P.item = I.item; P.reset = I.reset; P.ab = !!I.ab; P.oc = !!I.oc;
   return P;
 }
 
@@ -235,6 +236,7 @@ function aiInput(k, dt) {
     }
     inp.item = use;
   }
+  aiPower(k, inp, kFar, dt);
   return inp;
 }
 
@@ -242,7 +244,7 @@ function aiInput(k, dt) {
 function kartStep(k, inp, dt) {
   const T = R.T, st = k.stats;
   const v0 = k.v;
-  for (const key of ['invT', 'shieldT', 'hardT', 'slowT', 'stallT', 'padCd', 'bumpCd', 'nearCd', 'resetCd', 'slickT', 'hopT', 'stunCd', 'magT', 'smokeT']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
+  for (const key of ['invT', 'shieldT', 'hardT', 'slowT', 'stallT', 'padCd', 'bumpCd', 'nearCd', 'resetCd', 'slickT', 'hopT', 'stunCd', 'magT', 'smokeT', 'phaseT', 'bulT']) if (k[key] > 0) k[key] = Math.max(0, k[key] - dt);
   if (k.fallT > 0) { // off the edge of a gap: drop through the air, then come back on the far side
     k.fallT -= dt; k.vy -= tune.gravity * dt; k.air += k.vy * dt; const fw = k.v * dt; k.x += Math.sin(k.h) * fw; k.z += Math.cos(k.h) * fw; k.v *= 1 - dt * 0.6;
     if (k.fallT <= 0) afterGap(k);
@@ -286,8 +288,26 @@ function kartStep(k, inp, dt) {
   k.slip += (slipT - k.slip) * Math.min(1, (slipT ? 9 : 6) * dt);
   k.h -= rate * dt * dir * (k.flying ? tune.air_steer : 1); // little say over the car in the air
 
+  // OVERCLOCK: hold to run past the limiter. Heat builds; letting go, drifting and rain cool it; at the
+  // top the engine cooks for a while. Past the redline it pulls a little harder still.
+  const wet = R.weather === 'rain' || R.weather === 'storm' ? tune.oc_cool_wet : 1;
+  if (k.hotT > 0) { k.hotT -= dt; k.heat = 1; k.ocOn = false; if (k.hotT <= 0) k.heat = tune.oc_overheat_left; if (k.fallT <= 0 && Math.floor(R.clock * 20) % 2) FX.burst(k.x, k.y + 0.9, k.z, 1, 0.3, 0.3, 0.34, 2); }
+  else {
+    k.ocOn = !!inp.oc && !out && k.stallT <= 0 && Math.abs(k.v) > 3 && R.phase === 'race' && (k.ocOn || k.heat < tune.oc_start_max);
+    k.heat += ((k.ocOn ? tune.oc_heat + (k.burning ? tune.oc_burn_heat : 0) : -tune.oc_cool * wet) - (k.drift ? tune.oc_cool_drift * wet : 0)) * dt;
+    k.heat = clamp(k.heat, 0, 1);
+    if (k.ocOn && k.heat > tune.oc_redline && !k.redOn) { k.redOn = true; if (k.isPlayer) { say('REDLINE', '#ffb35a', 0.8); sfx('tier2'); } }
+    if (k.heat < tune.oc_redline - 0.05) k.redOn = false;
+    if (k.heat >= 1) { k.hotT = tune.oc_overheat_time; k.ocOn = false; k.burning = false; if (k.isPlayer) { say('OVERHEAT: ENGINE COOKING', '#ff4a66', 1.6); sfx('deny'); rumble(0.5, 260); } }
+  }
+
+  // The car's ability, from its maker: charges with time and with drifts, fires when full.
+  if (R.phase === 'race' && k.ab < 1) k.ab = Math.min(1, k.ab + dt / tune.ab_charge_time);
+  if (k.ab >= 1 && !k.abReady) { k.abReady = true; if (k.isPlayer) { const B = BRANDS[k.def.maker]; say(B.abName + ' READY', B.color, 1); sfx('tier1'); } }
+  if (inp.ab && !out && R.phase === 'race') { if (k.ab >= 1) useAbility(k); else if (k.isPlayer) { say('ABILITY CHARGING', '#8a96b8', 0.8); sfx('deny'); } }
+
   // Battery burn: hold boost to spend what the drifts stored.
-  if (inp.boost && !out && k.stallT <= 0 && (k.burning || k.battery >= tune.battery_min_start)) {
+  if (inp.boost && !out && k.stallT <= 0 && k.hotT <= 0 && (k.burning || k.battery >= tune.battery_min_start)) {
     if (!k.burning && k.isPlayer) sfx('burn'); k.burning = true; k.battery -= tune.battery_burn / st.cell * dt;
     if (k.battery <= 0) { k.battery = 0; k.burning = false; }
   } else k.burning = false;
@@ -302,12 +322,14 @@ function kartStep(k, inp, dt) {
   if (k.slipOn) vmax *= 1 + (tune.slipstream_bonus - 1) * k.mods.slip;
   if (boosted) vmax *= 1 + (tune.boost_speed_mult - 1) * k.mods.boost;
   if (k.hardT > 0) vmax *= tune.hardlight_speed;
+  if (k.ocOn) vmax *= tune.oc_speed * (k.heat > tune.oc_redline ? tune.oc_redline_speed : 1);
+  if (k.hotT > 0) vmax *= tune.oc_overheat_speed;
   if (k.boostT > 0) k.boostT -= dt;
   if (k.magT > 0) k.battery = Math.min(1, k.battery + tune.magnet_fill * dt); // a chip magnet also charges
   const acc = (k.stallT > 0 || out) ? 0 : inp.accel, brk = out ? 0 : inp.brake;
   if (brk > 0.05 && k.v > 0.5) k.v -= tune.brake * R.wx.brake * brk * dt;
   else if (brk > 0.05 && acc < 0.1) k.v = Math.max(-tune.reverse_speed, k.v - st.acc * 0.7 * brk * dt);
-  else if (acc > 0.05 && k.v < vmax) k.v = Math.min(vmax, k.v + (st.acc * acc + (boosted || k.hardT > 0 ? tune.boost_accel : 0)) * (1 - 0.9 * (k.v / vmax) ** 2) * dt);
+  else if (acc > 0.05 && k.v < vmax) k.v = Math.min(vmax, k.v + (st.acc * acc + (boosted || k.hardT > 0 ? tune.boost_accel : 0) + (k.ocOn ? tune.oc_accel : 0)) * (1 - 0.9 * (k.v / vmax) ** 2) * dt);
   if (acc <= 0.05 && brk <= 0.05) k.v -= k.v * tune.coast_drag * (1 - tune.weight_coast * (st.wn || 0)) * dt; // a heavy car rolls on further
   if (k.v > vmax) k.v -= (k.v - vmax) * Math.min(1, 2.5 * dt);
   if (out) k.v -= k.v * 2 * dt;
@@ -405,7 +427,7 @@ function kartStep(k, inp, dt) {
 }
 
 function endDrift(k, award) {
-  if (award && k.tier > 0) { k.boostT = Math.max(k.boostT, [tune.drift_boost1, tune.drift_boost2, tune.drift_boost3][k.tier - 1]); k.v += tune.drift_release_kick * k.tier; if (k.isPlayer) { sfx('boost'); rumble(0.25 + k.tier * 0.15, 160); } }
+  if (award && k.tier > 0) { k.ab = Math.min(1, k.ab + tune.ab_drift_fill * k.tier); k.boostT = Math.max(k.boostT, [tune.drift_boost1, tune.drift_boost2, tune.drift_boost3][k.tier - 1]); k.v += tune.drift_release_kick * k.tier; if (k.isPlayer) { sfx('boost'); rumble(0.25 + k.tier * 0.15, 160); } }
   k.drift = 0; k.charge = 0; k.tier = 0;
 }
 
@@ -449,9 +471,12 @@ function collide() {
     const a = ks[i], b = ks[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz, player = a.isPlayer ? a : b.isPlayer ? b : null;
     if (player && d2 < tune.near_miss_dist ** 2 && d2 >= min * min && player.nearCd <= 0 && Math.abs(a.v - b.v) > 4 && Math.abs(a.y - b.y) < 2 && !player.bot) { player.nearCd = 1.2; player.battery = Math.min(1, player.battery + tune.battery_nearmiss_fill * player.stats.cell * player.mods.near); say('NEAR MISS', '#7dff5a', 0.8); sfx('near'); }
     if (d2 >= min * min || d2 < 1e-6 || Math.abs(a.y + a.air - b.y - b.air) > 1.6) continue;
+    if (a.phaseT > 0 || b.phaseT > 0) continue; // a car turned to light touches nothing
     const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, over = min - d, wa = b.stats.weight / (a.stats.weight + b.stats.weight);
     a.x -= nx * over * wa; a.z -= nz * over * wa; b.x += nx * over * (1 - wa); b.z += nz * over * (1 - wa);
-    if (a.hardT > 0 && b.hardT <= 0) hitKart(b, 'spin', a, 'HARDLIGHT');
+    if (a.bulT > 0 && b.bulT <= 0 && b.hardT <= 0) { if (hitKart(b, 'slow', a, 'BULWARK')) { b.x += nx * tune.bulwark_shove; b.z += nz * tune.bulwark_shove; } }
+    else if (b.bulT > 0 && a.bulT <= 0 && a.hardT <= 0) { if (hitKart(a, 'slow', b, 'BULWARK')) { a.x -= nx * tune.bulwark_shove; a.z -= nz * tune.bulwark_shove; } }
+    else if (a.hardT > 0 && b.hardT <= 0) hitKart(b, 'spin', a, 'HARDLIGHT');
     else if (b.hardT > 0 && a.hardT <= 0) hitKart(a, 'spin', b, 'HARDLIGHT');
     else if (a.bumpCd <= 0 && b.bumpCd <= 0) {
       a.v *= 1 - Math.min(0.6, tune.bump_loss * wa * 2 * a.mods.bump * (1 + b.mods.ram)); b.v *= 1 - Math.min(0.6, tune.bump_loss * (1 - wa) * 2 * b.mods.bump * (1 + a.mods.ram)); a.bumpCd = b.bumpCd = 0.25;
@@ -464,7 +489,8 @@ function collide() {
 
 // What a hit does. Hardlight shrugs it off, a Firewall eats one, anything else spins or slides.
 function hitKart(k, kind, src, label) {
-  if (k.hardT > 0 || k.invT > 0 || k.spinT > 0) return false;
+  if (k.hardT > 0 || k.invT > 0 || k.spinT > 0 || k.phaseT > 0) return false;
+  if (k.bulT > 0) { FX.burst(k.x, k.y + 0.8, k.z, 10, 1, 0.7, 0.35, 6); if (k.isPlayer) say('BULWARK HELD', '#ffb35a', 0.8); return false; }
   if (k.shieldT > 0) { k.shieldT = 0; k.invT = 0.6; FX.burst(k.x, k.y + 0.8, k.z, 16, 0.4, 0.7, 1, 7); if (k.isPlayer) { sfx('shield'); say('FIREWALL HELD', '#6ba8ff'); } return false; }
   if (kind === 'slow') { k.slowT = Math.max(k.slowT, tune.chain_slow); k.v *= 0.85; if (k.drift) endDrift(k, false); } // an ion chain: slowed, not spun
   else if (kind === 'slick') { k.slickT = tune.slick_time; k.slickDir = k.steer >= 0 ? 1 : -1; if (k.bot) k.slickDir = rng() < 0.5 ? 1 : -1; k.v *= 0.86; if (k.drift) endDrift(k, false); }
@@ -472,6 +498,58 @@ function hitKart(k, kind, src, label) {
   if (k.isPlayer) { sfx('hit'); rumble(0.9, 320); R.flash = 0.6; R.cam.shake = 0.5; say(label ? 'HIT: ' + label : 'HIT', '#ff6b85'); }
   else if (src && src.isPlayer && src !== k) { say('TAGGED ' + k.name, '#ffd06b', 1.2); sfx('tag'); }
   return true;
+}
+
+// ---- Abilities ---------------------------------------------------------------------------
+// Fire a car's ability. Each maker has one (BRANDS in data.js). Returns false when it could not be
+// used, in which case the charge is kept.
+function useAbility(k) {
+  const T = R.T, B = BRANDS[k.def.maker], id = B.ability; let ok = true;
+  if (id === 'phase') { k.phaseT = tune.phase_time; FX.burst(k.x, k.y + 0.8, k.z, 18, 0.6, 0.97, 1, 6); }
+  else if (id === 'shock') {
+    spawnEnt('emp', k, { life: 0.6, y: k.y + 0.8, r: tune.shock_radius });
+    for (const o of R.karts) if (o !== k && (o.x - k.x) ** 2 + (o.z - k.z) ** 2 < tune.shock_radius ** 2 && Math.abs(o.y - k.y) < 5) { if (hitKart(o, 'slow', k, 'SHOCK RING')) o.battery = Math.max(0, o.battery - tune.shock_drain); }
+  }
+  else if (id === 'surge') { k.battery = 1; k.heat = 0; k.hotT = 0; k.boostT = Math.max(k.boostT, tune.surge_boost); FX.burst(k.x, k.y + 0.6, k.z, 22, 1, 0.9, 0.3, 8); }
+  else if (id === 'hack') {
+    let tg = null, best = tune.hack_range; for (const o of R.karts) if (o !== k && !o.finished) { const da = dAhead(T, k.dist, o.dist); if (da > 2 && da < best && Math.abs(o.y - k.y) < 5) { best = da; tg = o; } }
+    if (!tg) ok = false;
+    else {
+      if (tg.item && tg.roulT <= 0 && tg.phaseT <= 0 && tg.bulT <= 0) { const it = tg.item, n = tg.itemN; tg.item = k.roulT > 0 ? null : k.item; tg.itemN = tg.item ? k.itemN : 0; k.item = it; k.itemN = n; k.roulT = 0; k.holdT = 0.6; if (k.isPlayer) say('HACKED: ' + ITEM_BY_ID[it].name, B.color, 1.2); }
+      else if (tg.phaseT <= 0 && tg.bulT <= 0) { tg.battery = 0; tg.burning = false; if (k.isPlayer) say('HACKED: BATTERY WIPED', B.color, 1.2); }
+      spawnEnt('chain', k, { pts: [[k.x, k.y + 0.9, k.z], [tg.x, tg.y + 0.9, tg.z]], life: 0.45 });
+    }
+  }
+  else if (id === 'hop') { if (k.flying || k.onRamp || k.fallT > 0) ok = false; else { if (k.drift) endDrift(k, true); k.flying = true; k.vy = tune.hop_vy; k.air = Math.max(k.air, 0.05); k.trick = true; FX.burst(k.x, k.y + 0.2, k.z, 16, 0.4, 0.8, 1, 6); } }
+  else if (id === 'bulwark') { k.bulT = tune.bulwark_time; }
+  if (!ok) { if (k.isPlayer) { say('NO TARGET', '#8a96b8', 0.8); sfx('deny'); } return false; }
+  k.ab = 0; k.abReady = false;
+  if (k.isPlayer) { say(B.abName, B.color, 1); sfx(id === 'shock' ? 'emp' : id === 'surge' ? 'boost' : id === 'hop' ? 'hop' : 'power'); rumble(0.4, 140); }
+  return true;
+}
+
+// A bot's overclock and ability: overclock on the straights and back off before it cooks (a careless
+// bot sometimes does not); fire the ability when it would do some good, or after a while anyway.
+function aiPower(k, inp, kFar, dt) {
+  const T = R.T, ai = k.ai;
+  if (ai.ocMax == null) ai.ocMax = tune.oc_ai_max + (rng() < 0.25 ? 0.3 : 0);
+  if (k.hotT > 0) ai.ocMax = tune.oc_ai_max; // once cooked, a careless bot learns
+  inp.oc = R.phase === 'race' && Math.abs(kFar) < 1 / 160 && (k.ocOn ? k.heat < ai.ocMax : k.heat < 0.35);
+  inp.ab = false;
+  if (k.ab < 1 || R.phase !== 'race') { ai.abT = 0; return; }
+  ai.abT = (ai.abT || 0) + dt; if (ai.abT < tune.ab_ai_delay) return;
+  const id = BRANDS[k.def.maker].ability; let ahead = 1e9, behind = 1e9, near = 0, aheadItem = false, lane = false, threat = false, trouble = false;
+  for (const o of R.karts) if (o !== k) { const da = dAhead(T, k.dist, o.dist); if (da > 2 && da < ahead) { ahead = da; aheadItem = !!o.item; lane = Math.abs(o.lat - k.lat) < 2.6; } if (da < -2 && -da < behind) behind = -da; if ((o.x - k.x) ** 2 + (o.z - k.z) ** 2 < (tune.shock_radius * 0.8) ** 2) near++; }
+  for (const e of R.ents) { const de = dAhead(T, k.dist, e.dist); if ((e.type === 'seeker' || e.type === 'slug') && e.owner !== k && de < 0 && de > -30) threat = true; if ((e.type === 'mine' || e.type === 'slick') && de > 4 && de < 22 && Math.abs(e.lat - k.lat) < 3) trouble = true; }
+  for (const h of R.hz) { const dh = dAhead(T, k.dist, h.d); if (dh > 6 && dh < 20 && Math.abs(h.latNow - k.lat) < 3) trouble = true; }
+  let use = ai.abT > tune.ab_ai_late;
+  if (id === 'phase') use = use || threat || trouble || (ahead < 7 && lane);
+  else if (id === 'shock') use = use || near >= 2 || (near >= 1 && ai.abT > 4);
+  else if (id === 'surge') use = use || (Math.abs(kFar) < 1 / 140 && (k.battery < 0.4 || k.heat > 0.6));
+  else if (id === 'hack') use = (ahead < tune.hack_range && (aheadItem || ai.abT > tune.ab_ai_late));
+  else if (id === 'hop') use = !k.flying && !k.onRamp && (trouble || (use && Math.abs(kFar) < 1 / 200));
+  else if (id === 'bulwark') use = use || threat || (ahead < 6 && lane) || behind < 4;
+  if (use) { inp.ab = true; ai.abT = 0; }
 }
 
 // ---- Items -------------------------------------------------------------------------------
@@ -580,7 +658,7 @@ function hazardStep(dt) {
     const p = trackAt(T, h.d, h.latNow); h.x = p.x; h.y = p.y; h.z = p.z; h.th = p.th;
     if (!dt) continue;
     for (const k of R.karts) {
-      const dx = k.x - h.x, dz = k.z - h.z, d2 = dx * dx + dz * dz; if (Math.abs(k.y - h.y) > 2.5 || k.air > 1.2) continue;
+      const dx = k.x - h.x, dz = k.z - h.z, d2 = dx * dx + dz * dz; if (Math.abs(k.y - h.y) > 2.5 || k.air > 1.2 || k.phaseT > 0) continue;
       if (h.type === 'crosser') { if (d2 < tune.hazard_hit_radius ** 2) { if (k.hardT > 0) continue; if (hitKart(k, 'spin', null, 'HAZARD')) k.v *= 0.6; } }
       else if (d2 < (0.9 + KART_RADIUS) ** 2 && d2 > 1e-6) { // a bollard: solid
         const d = Math.sqrt(d2), over = 0.9 + KART_RADIUS - d; k.x += dx / d * over; k.z += dz / d * over;

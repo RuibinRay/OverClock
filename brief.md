@@ -113,6 +113,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - [x] 3 speed classes: Street, Pro, Apex
 - [x] HUD: place, lap, timer, minimap, item slot, battery, wrong-way warning; results and podium
 - [x] Garage: normal cars, drivers and parts bought with credits; 4 upgrade lines of 5 levels; paint; code 7103 unlocks all
+- [x] OVERCLOCK and heat, and a signature ability for each car from its maker: C and V on the keyboard, L1 and triangle on a DualSense (look back moves to R3), two buttons on touch
 - [x] Keyboard, DualSense and touch controls, in menus too; progress saved in this browser
 - [ ] Synth engine, effects and music; pause and mute
 
@@ -160,7 +161,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - photo mode and replays · in the slice
 - driving improved from a test drive, with a list of what is left · in the slice
 - new items and weather · in the slice
-- car designs and features, a cyberpunk plan in five phases · phase 1 in the slice: a livery on every car (8 patterns, panel seams, glowing lines), a maker mark and race number, an LED nose bar and tail bar, light trails at speed, a holographic plate; phases 2 to 5 (Blender remodels, abilities and heat, a livery editor, makers and a showroom) to come
+- car designs and features, a cyberpunk plan in five phases · phase 1 in the slice: a livery on every car (8 patterns, panel seams, glowing lines), a maker mark and race number, an LED nose bar and tail bar, light trails at speed, a holographic plate; phase 3 in the slice: OVERCLOCK (hold to pass the limiter; heat builds, drifting and rain cool it, past the redline it pulls harder, at full heat the engine cooks) and one ability per maker on a charge (NEXA Phase Shift, KIRO Shock Ring, VOLT Surge, SYNTH Hack, ORBIT Grav Hop, HEXA Bulwark), used by the bots too; phases 2, 4 and 5 (Blender remodels, a livery editor, makers and a showroom) to come
 
 ## Keep
 -

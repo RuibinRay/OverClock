@@ -206,6 +206,27 @@ const DUELS = [
   { id: 'vanta', name: 'NIGHTMARE VANTA', track: 8, cls: 2, skill: 1.05, car: 'obsidian', blurb: 'Rises from the caldera. Opens when Wraith falls and you hold a Primal Cup trophy.', needDuel: 'wraith', needCup: 'primal', look: { helmet: 0x0a0a0e, visor: 0xff2030, crest: 'spikes' } },
 ];
 
+// ---- Makers: the six corporations that build the cars ------------------------------------
+// Each car's maker sets its livery mark and its signature ability (race.js useAbility). A car's maker
+// is chosen for its character: light and ghostly cars are NEXA, heavy ones HEXA, and so on.
+const BRANDS = {
+  NEXA: { name: 'NEXA', ability: 'phase', abName: 'PHASE SHIFT', short: 'PHASE', color: '#9ff8ff', blurb: 'Pass through cars, hits and hazards.' },
+  KIRO: { name: 'KIRO', ability: 'shock', abName: 'SHOCK RING', short: 'SHOCK', color: '#c9a6ff', blurb: 'Slows nearby cars and drains them.' },
+  VOLT: { name: 'VOLT', ability: 'surge', abName: 'SURGE', short: 'SURGE', color: '#ffe066', blurb: 'Full battery, no heat, a kick forward.' },
+  SYNTH: { name: 'SYNTH', ability: 'hack', abName: 'HACK', short: 'HACK', color: '#7dff5a', blurb: 'Swap items with the car ahead.' },
+  ORBIT: { name: 'ORBIT', ability: 'hop', abName: 'GRAV HOP', short: 'HOP', color: '#6bd0ff', blurb: 'Leap over trouble, land a trick boost.' },
+  HEXA: { name: 'HEXA', ability: 'bulwark', abName: 'BULWARK', short: 'WALL', color: '#ffb35a', blurb: 'Shrug off hits, shove cars aside.' },
+};
+const MAKER_CARS = {
+  NEXA: ['wasp', 'pod', 'stingray', 'seraph', 'mirage', 'nimbus', 'glider'],
+  KIRO: ['vector', 'cobra', 'scorpion', 'trident', 'reaper', 'kraken', 'oni'],
+  VOLT: ['kite', 'javelin', 'mantis', 'sledge', 'arrow', 'specter', 'eclipse'],
+  SYNTH: ['comet', 'tuk', 'sidecar', 'tarantula', 'zeppelin', 'singularity', 'hydra'],
+  ORBIT: ['halo', 'monolith', 'orbit', 'phoenix', 'dune', 'bison'],
+  HEXA: ['brick', 'scrap', 'rhino', 'leviathan', 'dozer', 'titan', 'mule', 'obsidian'],
+};
+for (const k of KARTS) k.maker = Object.keys(MAKER_CARS).find(m => MAKER_CARS[m].includes(k.id)) || 'NEXA';
+
 const PAINTS = [
   { name: 'FACTORY', hex: null, price: 0 },
   { name: 'MAGENTA', hex: 0xff2bd6, price: 0 },

@@ -6,31 +6,31 @@
 'use strict';
 
 // ---- Input ------------------------------------------------------------------------------
-const IN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, look: false, reset: false, pause: false, analog: false, up: false, down: false, left: false, right: false, ok: false, back: false, tabL: false, tabR: false, digit: null, device: 'key' };
+const IN = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, ab: false, oc: false, look: false, reset: false, pause: false, analog: false, up: false, down: false, left: false, right: false, ok: false, back: false, tabL: false, tabR: false, digit: null, device: 'key' };
 const PAD = { prev: [], navCd: 0, sx: 0, sy: 0 };
-const TOUCH = { seen: false, steerId: null, x0: 0, y0: 0, x: 0, steer: 0, ids: {}, drift: false, boost: false, brake: false, itemTap: false, pauseTap: false };
+const TOUCH = { seen: false, steerId: null, x0: 0, y0: 0, x: 0, steer: 0, ids: {}, drift: false, boost: false, brake: false, oc: false, itemTap: false, abTap: false, pauseTap: false };
 const UI = { focus: {}, tap: null, tab: 0, page: {}, code: '', codeMsg: '', codeOk: false, setup: { mode: 'gp', cls: 0, cup: 0, track: 0 }, erase: false, toast: null, t: 0 };
 
 function touchActive() { return SAVE.opts.touch === 'on' || (SAVE.opts.touch === 'auto' && TOUCH.seen); }
-function touchLayout() { return { drift: { x: W - 112, y: H - 128, r: 66 }, boost: { x: W - 252, y: H - 86, r: 48 }, item: { x: W - 234, y: H - 208, r: 46 }, brake: { x: W - 96, y: H - 270, r: 42 }, pause: { x: 20, y: 146, w: 62, h: 46 } }; }
+function touchLayout() { return { drift: { x: W - 112, y: H - 128, r: 66 }, boost: { x: W - 252, y: H - 86, r: 48 }, item: { x: W - 234, y: H - 208, r: 46 }, brake: { x: W - 96, y: H - 270, r: 42 }, ab: { x: W - 352, y: H - 196, r: 40 }, oc: { x: W - 214, y: H - 330, r: 38 }, pause: { x: 20, y: 146, w: 62, h: 46 } }; }
 
-// Split screen: player 1 has the left of the keyboard (WASD, Space drift, Left Shift boost, E item, Q look,
-// R reset), player 2 the right (arrows, Right Ctrl or / drift, Right Shift boost, Enter or . item, , look,
-// ' reset). Two controllers: one each. One controller: player 2's, player 1 keeps the keyboard.
-const IN1 = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, look: false, reset: false, analog: false }, IN2 = Object.assign({}, IN1);
+// Split screen: player 1 has the left of the keyboard (WASD, Space drift, Left Shift boost, E item, C ability,
+// V overclock, Q look, R reset), player 2 the right (arrows, Right Ctrl or / drift, Right Shift boost, Enter or
+// . item, ; ability, L overclock, , look, ' reset). Two controllers: one each. One controller: player 2's, player 1 keeps the keyboard.
+const IN1 = { steer: 0, accel: 0, brake: 0, drift: false, boost: false, item: false, ab: false, oc: false, look: false, reset: false, analog: false }, IN2 = Object.assign({}, IN1);
 const PADS2 = [{ prev: [] }, { prev: [] }];
 function padHands(gp, st) {
   const b = i => { const q = gp.buttons[i]; return q ? Math.max(q.value || 0, q.pressed ? 1 : 0) : 0; }, edge = i => b(i) > 0.5 && !(st.prev[i] > 0.5);
   const raw = gp.axes[0] || 0, ax = Math.abs(raw) < 0.14 ? 0 : Math.sign(raw) * Math.pow((Math.abs(raw) - 0.14) / 0.86, 1.3), dx = (b(15) > 0.5 ? 1 : 0) - (b(14) > 0.5 ? 1 : 0);
-  const o = { steer: clamp(ax + dx, -1, 1), analog: !!ax && !dx, accel: b(7), brake: b(6), drift: b(5) > 0.5 || b(0) > 0.5, boost: b(1) > 0.5, item: edge(2) || edge(4), look: b(3) > 0.5, reset: edge(8) };
+  const o = { steer: clamp(ax + dx, -1, 1), analog: !!ax && !dx, accel: b(7), brake: b(6), drift: b(5) > 0.5 || b(0) > 0.5, boost: b(1) > 0.5, item: edge(2), ab: edge(4), oc: b(3) > 0.5, look: b(11) > 0.5, reset: edge(8) };
   for (let i = 0; i < 17; i++) st.prev[i] = b(i); return o;
 }
 function readSplit() {
   const kd = c => down.has(c), kp = c => hit.has(c);
-  const k1 = { steer: (kd('KeyD') ? 1 : 0) - (kd('KeyA') ? 1 : 0), accel: kd('KeyW') ? 1 : 0, brake: kd('KeyS') ? 1 : 0, drift: kd('Space'), boost: kd('ShiftLeft') || kd('KeyX'), item: kp('KeyE') || kp('KeyF'), look: kd('KeyQ'), reset: kp('KeyR'), analog: false };
-  const k2 = { steer: (kd('ArrowRight') ? 1 : 0) - (kd('ArrowLeft') ? 1 : 0), accel: kd('ArrowUp') ? 1 : 0, brake: kd('ArrowDown') ? 1 : 0, drift: kd('ControlRight') || kd('Slash') || kd('Numpad0'), boost: kd('ShiftRight') || kd('Numpad1'), item: kp('Enter') || kp('NumpadEnter') || kp('Period') || kp('Numpad2'), look: kd('Comma'), reset: kp('Quote') || kp('Numpad3'), analog: false };
+  const k1 = { steer: (kd('KeyD') ? 1 : 0) - (kd('KeyA') ? 1 : 0), accel: kd('KeyW') ? 1 : 0, brake: kd('KeyS') ? 1 : 0, drift: kd('Space'), boost: kd('ShiftLeft') || kd('KeyX'), item: kp('KeyE') || kp('KeyF'), ab: kp('KeyC'), oc: kd('KeyV'), look: kd('KeyQ'), reset: kp('KeyR'), analog: false };
+  const k2 = { steer: (kd('ArrowRight') ? 1 : 0) - (kd('ArrowLeft') ? 1 : 0), accel: kd('ArrowUp') ? 1 : 0, brake: kd('ArrowDown') ? 1 : 0, drift: kd('ControlRight') || kd('Slash') || kd('Numpad0'), boost: kd('ShiftRight') || kd('Numpad1'), ab: kp('Semicolon') || kp('Numpad2'), oc: kd('KeyL') || kd('Numpad3'), item: kp('Enter') || kp('NumpadEnter') || kp('Period') || kp('Numpad2'), look: kd('Comma'), reset: kp('Quote') || kp('Numpad3'), analog: false };
   let pads = []; try { pads = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(p => p && p.connected && p.buttons.length >= 16); } catch (e) { pads = []; }
-  const merge = (k, g) => { if (!g) return k; return { steer: g.steer || k.steer, analog: g.steer ? g.analog : false, accel: Math.max(k.accel, g.accel), brake: Math.max(k.brake, g.brake), drift: k.drift || g.drift, boost: k.boost || g.boost, item: k.item || g.item, look: k.look || g.look, reset: k.reset || g.reset }; };
+  const merge = (k, g) => { if (!g) return k; return { steer: g.steer || k.steer, analog: g.steer ? g.analog : false, accel: Math.max(k.accel, g.accel), brake: Math.max(k.brake, g.brake), drift: k.drift || g.drift, boost: k.boost || g.boost, ab: k.ab || g.ab, oc: k.oc || g.oc, item: k.item || g.item, look: k.look || g.look, reset: k.reset || g.reset }; };
   const g1 = pads.length >= 2 ? padHands(pads[0], PADS2[0]) : null, g2 = pads.length >= 2 ? padHands(pads[1], PADS2[1]) : pads.length === 1 ? padHands(pads[0], PADS2[1]) : null;
   Object.assign(IN1, merge(k1, g1)); Object.assign(IN2, merge(k2, g2));
 }
@@ -40,7 +40,7 @@ function readInput(dt) {
   const kd = c => down.has(c), kp = c => hit.has(c);
   let steer = ((kd('ArrowRight') || kd('KeyD')) ? 1 : 0) - ((kd('ArrowLeft') || kd('KeyA')) ? 1 : 0);
   let accel = (kd('ArrowUp') || kd('KeyW')) ? 1 : 0, brake = (kd('ArrowDown') || kd('KeyS')) ? 1 : 0;
-  let drift = kd('Space'), boost = kd('ShiftLeft') || kd('ShiftRight') || kd('KeyX'), item = kp('KeyE') || kp('KeyF') || kp('ControlLeft'), look = kd('KeyQ'), reset = kp('KeyR'), pause = kp('Escape') || kp('KeyP');
+  let drift = kd('Space'), boost = kd('ShiftLeft') || kd('ShiftRight') || kd('KeyX'), item = kp('KeyE') || kp('KeyF') || kp('ControlLeft'), ab = kp('KeyC'), oc = kd('KeyV'), look = kd('KeyQ'), reset = kp('KeyR'), pause = kp('Escape') || kp('KeyP');
   let up = kp('ArrowUp') || kp('KeyW'), dn = kp('ArrowDown') || kp('KeyS'), lf = kp('ArrowLeft') || kp('KeyA'), rt = kp('ArrowRight') || kp('KeyD');
   let ok = kp('Enter') || kp('Space') || kp('NumpadEnter'), back = kp('Escape') || kp('Backspace'), tabL = kp('KeyQ'), tabR = kp('KeyE'), digit = null, analog = false;
   for (let d = 0; d <= 9; d++) if (kp('Digit' + d) || kp('Numpad' + d)) digit = d;
@@ -53,7 +53,8 @@ function readInput(dt) {
     const raw = gp.axes[0] || 0, ay = gp.axes[1] || 0, ax = Math.abs(raw) < 0.14 ? 0 : Math.sign(raw) * Math.pow((Math.abs(raw) - 0.14) / 0.86, 1.3), dx = (b(15) > 0.5 ? 1 : 0) - (b(14) > 0.5 ? 1 : 0);
     if (ax || dx) { steer = clamp(ax + dx, -1, 1); analog = !dx; IN.device = 'pad'; }
     accel = Math.max(accel, b(7)); brake = Math.max(brake, b(6)); drift = drift || b(5) > 0.5 || b(0) > 0.5; boost = boost || b(1) > 0.5;
-    item = item || edge(2) || edge(4); look = look || b(3) > 0.5; pause = pause || edge(9); reset = reset || edge(8);
+    // L1: ability, triangle: overclock, R3: look back.
+    item = item || edge(2); ab = ab || edge(4); oc = oc || b(3) > 0.5; look = look || b(11) > 0.5; pause = pause || edge(9); reset = reset || edge(8);
     ok = ok || edge(0); back = back || edge(1); tabL = tabL || edge(4); tabR = tabR || edge(5);
     up = up || edge(12); dn = dn || edge(13); lf = lf || edge(14); rt = rt || edge(15);
     const sx = Math.abs(raw) > 0.6 ? Math.sign(raw) : 0, sy = Math.abs(ay) > 0.6 ? Math.sign(ay) : 0; PAD.navCd -= dt;
@@ -65,10 +66,10 @@ function readInput(dt) {
   if (touchActive() && (TOUCH.steerId != null || TOUCH.drift || TOUCH.boost || TOUCH.brake || IN.device === 'touch')) {
     if (IN.device === 'touch') { accel = TOUCH.brake ? 0 : 1; }
     if (TOUCH.steerId != null) { steer = TOUCH.steer; analog = true; }
-    brake = Math.max(brake, TOUCH.brake ? 1 : 0); drift = drift || TOUCH.drift; boost = boost || TOUCH.boost;
+    brake = Math.max(brake, TOUCH.brake ? 1 : 0); drift = drift || TOUCH.drift; boost = boost || TOUCH.boost; oc = oc || TOUCH.oc;
   }
-  if (TOUCH.itemTap) { item = true; TOUCH.itemTap = false; } if (TOUCH.pauseTap) { pause = true; TOUCH.pauseTap = false; }
-  IN.steer = steer; IN.accel = accel; IN.brake = brake; IN.drift = drift; IN.boost = boost; IN.item = item; IN.look = look; IN.reset = reset; IN.pause = pause; IN.analog = analog;
+  if (TOUCH.itemTap) { item = true; TOUCH.itemTap = false; } if (TOUCH.abTap) { ab = true; TOUCH.abTap = false; } if (TOUCH.pauseTap) { pause = true; TOUCH.pauseTap = false; }
+  IN.steer = steer; IN.accel = accel; IN.brake = brake; IN.drift = drift; IN.boost = boost; IN.item = item; IN.ab = ab; IN.oc = oc; IN.look = look; IN.reset = reset; IN.pause = pause; IN.analog = analog;
   IN.up = up; IN.down = dn; IN.left = lf; IN.right = rt; IN.ok = ok; IN.back = back; IN.tabL = tabL; IN.tabR = tabR; IN.digit = digit;
   UI.t += dt; if (UI.toast) { UI.toast.t -= dt; if (UI.toast.t <= 0) UI.toast = null; }
   if (R && R.split) readSplit();
@@ -79,16 +80,16 @@ addEventListener('pointerdown', e => {
   const p = logical(e); if (e.pointerType === 'touch') { TOUCH.seen = true; IN.device = 'touch'; }
   if (scene === 'play' && touchActive()) {
     const L = touchLayout(); let name = null;
-    for (const n of ['drift', 'boost', 'item', 'brake']) if (Math.hypot(p.x - L[n].x, p.y - L[n].y) < L[n].r + 12) name = n;
+    for (const n of ['drift', 'boost', 'item', 'brake', 'ab', 'oc']) if (Math.hypot(p.x - L[n].x, p.y - L[n].y) < L[n].r + 12) name = n;
     if (p.x >= L.pause.x && p.x <= L.pause.x + L.pause.w && p.y >= L.pause.y && p.y <= L.pause.y + L.pause.h) name = 'pause';
-    if (name) { IN.device = 'touch'; TOUCH.ids[e.pointerId] = name; if (name === 'item') TOUCH.itemTap = true; else if (name === 'pause') TOUCH.pauseTap = true; else TOUCH[name] = true; }
+    if (name) { IN.device = 'touch'; TOUCH.ids[e.pointerId] = name; if (name === 'item') TOUCH.itemTap = true; else if (name === 'ab') TOUCH.abTap = true; else if (name === 'pause') TOUCH.pauseTap = true; else TOUCH[name] = true; }
     else if (p.x < W * 0.55 && TOUCH.steerId == null) { IN.device = 'touch'; TOUCH.steerId = e.pointerId; TOUCH.x0 = p.x; TOUCH.y0 = p.y; TOUCH.x = p.x; TOUCH.steer = 0; }
     e.preventDefault(); return;
   }
   UI.tap = p;
 }, { passive: false });
 addEventListener('pointermove', e => { if (e.pointerId === TOUCH.steerId) { const p = logical(e); TOUCH.x = p.x; TOUCH.steer = clamp((p.x - TOUCH.x0) / 72, -1, 1); } });
-function pointerEnd(e) { if (e.pointerId === TOUCH.steerId) { TOUCH.steerId = null; TOUCH.steer = 0; } const n = TOUCH.ids[e.pointerId]; if (n) { delete TOUCH.ids[e.pointerId]; if (n === 'drift' || n === 'boost' || n === 'brake') TOUCH[n] = false; } }
+function pointerEnd(e) { if (e.pointerId === TOUCH.steerId) { TOUCH.steerId = null; TOUCH.steer = 0; } const n = TOUCH.ids[e.pointerId]; if (n) { delete TOUCH.ids[e.pointerId]; if (n === 'drift' || n === 'boost' || n === 'brake' || n === 'oc') TOUCH[n] = false; } }
 addEventListener('pointerup', pointerEnd); addEventListener('pointercancel', pointerEnd);
 addEventListener('contextmenu', e => e.preventDefault());
 
@@ -253,16 +254,22 @@ function drawHUD() {
 
   // Battery, speed, credits.
   const bw = 380, bx = W / 2 - bw / 2, by = H - 46;
-  panel(bx - 150, by - 46, bw + 300, 80);
-  bar(bx, by, bw, 20, p.battery, p.burning ? '#fff3c4' : p.battery >= tune.battery_min_start ? COL.cyan : '#4a7fa8', 10);
+  panel(bx - 262, by - 46, bw + 412, 80);
+  bar(bx, by - 4, bw, 14, p.battery, p.burning ? '#fff3c4' : p.battery >= tune.battery_min_start ? COL.cyan : '#4a7fa8', 10);
+  const hc = p.hotT > 0 ? (Math.floor(R.clock * 6) % 2 ? '#ff2a40' : '#7a1020') : p.heat > tune.oc_redline ? '#ff4a3a' : p.heat > 0.5 ? '#ffb35a' : '#ffe9b0';
+  bar(bx, by + 15, bw, 7, p.heat, hc); ctx.fillStyle = 'rgba(255,74,58,0.9)'; ctx.fillRect(bx + bw * tune.oc_redline - 1, by + 13, 2, 11); // the redline
   label('BATTERY', bx, by - 20, 16, COL.dim, 'left', '700');
+  if (p.hotT > 0) label('OVERHEAT', bx + bw / 2, by - 20, 17, '#ff4a66', 'center', '900', '#ff0030');
+  else if (p.ocOn) label(p.heat > tune.oc_redline ? 'REDLINE' : 'OVERCLOCK', bx + bw / 2, by - 20, 17, p.heat > tune.oc_redline ? '#ff6a4a' : '#ffd98a', 'center', '900', '#ff8a30');
+  else if (p.heat > 0.02) label('HEAT', bx + bw / 2, by - 20, 14, COL.dim, 'center', '700');
+  abilityChip(p, bx - 222, by - 6, 30);
   if (p.drift) { // the drift: its charge as a bar that fills through three colours
     const c = ['#c8d0e0', COL.cyan, '#ffd24a', COL.mag][p.tier], gx = W / 2 - 150, gy = H - 118; label(p.tier ? 'DRIFT CHARGE ' + p.tier : 'DRIFT', bx + bw, by - 20, 17, c, 'right', '800', c);
     ctx.fillStyle = 'rgba(6,8,20,0.8)'; ctx.fillRect(gx - 4, gy - 4, 308, 20); bar(gx, gy, 300, 12, p.charge / tune.drift_tier3, c); ctx.fillStyle = '#05060d'; for (const t of [tune.drift_tier1, tune.drift_tier2]) ctx.fillRect(gx + 300 * t / tune.drift_tier3 - 1.5, gy, 3, 12);
   }
   else if (p.slipOn) label('SLIPSTREAM', bx + bw, by - 20, 17, COL.green, 'right', '800');
   label(String(Math.max(0, Math.round(p.v * 3.6))), bx + bw + 96, by - 2, 38, COL.text, 'right', 'italic 900'); label('KM/H', bx + bw + 102, by + 6, 15, COL.dim, 'left', '700');
-  chipIcon(bx - 126, by + 2, 12); label(String(p.credits), bx - 106, by + 3, 26, '#ffd98a', 'left', '800');
+  chipIcon(bx - 154, by + 2, 12); label(String(p.credits), bx - 134, by + 3, 26, '#ffd98a', 'left', '800');
 
   // Messages.
   R.msgs.filter(m => !m.owner || m.owner === R.player).forEach((m, i) => { ctx.globalAlpha = clamp(m.t * 3, 0, 1); label(m.text, W / 2, 196 + i * 40, 30, m.color, 'center', 'italic 900', m.color); ctx.globalAlpha = 1; });
@@ -271,16 +278,27 @@ function drawHUD() {
   if (R.phase === 'count') { const n = 3 - Math.floor(R.phaseT), f = R.phaseT % 1; ctx.globalAlpha = 1 - f * 0.6; label(String(Math.max(1, n)), W / 2, 300, 170 + f * 60, n === 1 ? COL.amber : COL.text, 'center', 'italic 900', COL.mag); ctx.globalAlpha = 1; }
   if (R.phase === 'race' && R.phaseT < 0.9 && R.t < 1) label('GO', W / 2, 300, 190, COL.green, 'center', 'italic 900', COL.green);
   if (R.phase === 'intro' || R.phase === 'count') {
-    const s = IN.device === 'pad' ? 'R2: GO   L2: BRAKE   R1 OR CROSS: DRIFT   CIRCLE: BOOST   SQUARE: ITEM' : IN.device === 'touch' ? 'LEFT THUMB: STEER   DRIFT, BOOST, ITEM AND BRAKE ON THE RIGHT' : 'ARROWS OR WASD: DRIVE   SPACE: DRIFT   SHIFT: BOOST   E: ITEM   R: RESET';
+    const s = IN.device === 'pad' ? 'R2: GO   L2: BRAKE   R1 OR CROSS: DRIFT   CIRCLE: BOOST   SQUARE: ITEM   L1: ABILITY   TRIANGLE: OVERCLOCK' : IN.device === 'touch' ? 'LEFT THUMB: STEER   DRIFT, BOOST, ITEM, ABILITY, OC AND BRAKE ON THE RIGHT' : 'ARROWS OR WASD: DRIVE   SPACE: DRIFT   SHIFT: BOOST   E: ITEM   C: ABILITY   V: OVERCLOCK   R: RESET';
     label(s, W / 2, H - 112, 18, '#d8e6ff', 'center', '700');
     if (R.phase === 'count') label('TIP: HIT THE THROTTLE JUST AS THE COUNT ENDS FOR A START BOOST', W / 2, H - 138, 17, '#ffd98a', 'center', '700');
   }
   if (R.phase === 'done') label(R.tt ? 'FINISH' : ordinal(p.place) + ' PLACE', W / 2, 290, 96, COL.amber, 'center', 'italic 900', COL.amber);
   if (touchActive()) drawTouch();
 }
+// The ability chip: its maker's colour, a ring that fills as it charges, its key below.
+function abilityChip(p, x, y, r) {
+  const B = BRANDS[p.def.maker], ready = p.ab >= 1, pulse = ready ? 0.5 + 0.5 * Math.sin(R.clock * 7) : 0;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = ready ? 'rgba(20,28,48,0.95)' : 'rgba(6,8,20,0.9)'; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(x, y, r - 3, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = B.color; ctx.beginPath(); ctx.arc(x, y, r - 3, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.ab, 0, 1)); ctx.stroke();
+  if (ready) { ctx.globalAlpha = 0.35 + pulse * 0.5; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 4 + pulse * 3, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+  label(B.short, x, y + 1, 14, ready ? B.color : '#8a96b8', 'center', '900', ready ? B.color : null);
+  const keyName = IN.device === 'pad' ? 'L1' : IN.device === 'touch' ? '' : R.split ? (p.p2 ? ';' : 'C') : 'C';
+  if (keyName) label(keyName, x + r - 2, y + r - 4, 12, COL.text, 'center', '800');
+}
 function drawTouch() {
   const L = touchLayout(), btn = (b, name, on, c) => { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fillStyle = on ? c : 'rgba(6,8,20,0.55)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = c; ctx.stroke(); label(name, b.x, b.y + 1, b.r > 50 ? 22 : 17, on ? '#05060d' : '#f2f6ff', 'center', '800'); };
-  btn(L.drift, 'DRIFT', TOUCH.drift, COL.mag); btn(L.boost, 'BOOST', TOUCH.boost, COL.cyan); btn(L.item, 'ITEM', false, COL.amber); btn(L.brake, 'BRAKE', TOUCH.brake, COL.red);
+  btn(L.drift, 'DRIFT', TOUCH.drift, COL.mag); btn(L.boost, 'BOOST', TOUCH.boost, COL.cyan); btn(L.item, 'ITEM', false, COL.amber); btn(L.brake, 'BRAKE', TOUCH.brake, COL.red); const pB = R.player && BRANDS[R.player.def.maker]; if (pB) btn(L.ab, R.player.ab >= 1 ? pB.short : Math.floor(R.player.ab * 100) + '%', R.player.ab >= 1, pB.color); btn(L.oc, 'OC', TOUCH.oc, '#ffb35a');
   panel(L.pause.x, L.pause.y, L.pause.w, L.pause.h); ctx.fillStyle = COL.text; ctx.fillRect(L.pause.x + 21, L.pause.y + 12, 7, 22); ctx.fillRect(L.pause.x + 35, L.pause.y + 12, 7, 22);
   const sx = TOUCH.steerId != null ? TOUCH.x0 : 150, sy = TOUCH.steerId != null ? TOUCH.y0 : H - 130;
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(25,227,255,0.6)'; ctx.beginPath(); ctx.arc(sx, sy, 78, 0, TAU); ctx.stroke(); tri(sx - 100, sy, 12, -1, 'rgba(25,227,255,0.8)'); tri(sx + 100, sy, 12, 1, 'rgba(25,227,255,0.8)');
@@ -686,12 +704,12 @@ const SCREENS = {
       GFX.drawShow(so.kart, so.paint, UI.t, -3.0, so.opts); heading('GARAGE'); wallet(W - 40, 30); menuDraw('garage', items);
       if (UI.tab === 2) SLOTS.forEach((sl, c) => label(sl.toUpperCase(), 56 + c * 146 + 70, 160, 15, COL.dim, 'center', '800'));
       { const pages = garagePages(UI.tab); if (pages > 1) { const pg = Math.min(UI.page[UI.tab] || 0, pages - 1), all = UI.tab === 0 ? KARTS : UI.tab === 1 ? HEROES : PARTS, kind = UI.tab === 0 ? 'kart' : UI.tab === 1 ? 'hero' : 'part'; label('PAGE ' + (pg + 1) + ' OF ' + pages, 392, 583, 17, COL.text, 'left', '800'); label(all.filter(d => owned(kind, d.id)).length + ' OF ' + all.length + ' OWNED', 392, 603, 13, COL.dim, 'left', '700'); } }
-      const px = W - 396, py = H - 262; panel(px, py, 356, 208);
+      const px = W - 396, py = H - 262; panel(px, f && (f.kind === 'hero' || f.kind === 'part') || UI.tab === 3 || UI.tab === 5 ? py : py - 52, 356, f && (f.kind === 'hero' || f.kind === 'part') || UI.tab === 3 || UI.tab === 5 ? 208 : 260);
       if (f && f.kind === 'hero') { const d = f.def; heroFace('hero:' + d.id, d.look, px + 16, py + 12, 66, RAR[d.rarity].color); label(d.name, px + 96, py + 34, 26, RAR[d.rarity].color, 'left', 'italic 900'); label(RAR[d.rarity].name + ' DRIVER', px + 96, py + 60, 14, COL.dim, 'left', '700'); wrapText(d.blurb, px + 22, py + 92, 312, 16, COL.text, 20); fxPanel(d.fx, px + 22, py + 138, 15, 21); }
       else if (f && f.kind === 'part') { const d = f.def, cur = defOf('kart', SAVE.kart); label(d.name, px + 22, py + 30, 24, RAR[d.rarity].color, 'left', 'italic 900'); label(RAR[d.rarity].name + '  ' + d.slot.toUpperCase() + '  WEIGHT ' + d.weight, px + 22, py + 56, 14, COL.dim, 'left', '700'); wrapText(d.blurb, px + 22, py + 84, 312, 16, COL.text, 20); fxPanel(d.fx, px + 22, py + 116, 15, 21); label(cur.name + ' LOAD ' + loadOf(cur.id) + '/' + cur.load, px + 22, py + 188, 15, loadOf(cur.id) >= cur.load ? '#ffc2cc' : COL.text, 'left', '800'); }
       else if (UI.tab === 3 && f && f.upId) { const u = UPGRADES.find(q => q.id === f.upId); label(u.name, px + 22, py + 34, 26, COL.cyan, 'left', 'italic 900'); wrapText(u.blurb + ' Five levels. Upgrades fit every car you own.', px + 22, py + 74, 312, 18, COL.text, 24); label('LEVEL ' + SAVE.up[u.id] + ' OF 5', px + 22, py + 176, 18, COL.dim, 'left', '700'); }
       else if (UI.tab === 5) { label('UNLOCK CODES', px + 22, py + 34, 26, COL.cyan, 'left', 'italic 900'); wrapText('Type a four-digit code on the pad, or with the number keys, then OK.', px + 22, py + 74, 312, 18, COL.text, 24); }
-      else { label(kd.name, px + 22, py + 30, 26, RAR[kd.rarity].color, 'left', 'italic 900'); label(RAR[kd.rarity].name + ' CAR   CARRIES ' + kd.load, px + 22, py + 56, 14, COL.dim, 'left', '700'); wrapText(kd.blurb, px + 22, py + 82, 312, 15, COL.text, 19); statBars(kd, px + 22, py + 126, 312); }
+      else { label(kd.name, px + 22, py + 30, 26, RAR[kd.rarity].color, 'left', 'italic 900'); label(RAR[kd.rarity].name + ' CAR   CARRIES ' + kd.load, px + 22, py + 56, 14, COL.dim, 'left', '700'); wrapText(kd.blurb, px + 22, py + 82, 312, 15, COL.text, 19); statBars(kd, px + 22, py + 126, 312); const KB = BRANDS[kd.maker]; label(KB.name + '  ' + KB.abName, px + 22, py - 30, 17, KB.color, 'left', 'italic 900'); label(KB.blurb, px + 22, py - 8, 14, '#d8e6ff', 'left', '700'); }
       if (UI.tab === 5) {
         panel(56, 156, 364, 96, UI.codeOk ? COL.green : COL.amber);
         for (let i = 0; i < 4; i++) { ctx.strokeStyle = 'rgba(200,220,255,0.7)'; ctx.lineWidth = 2; ctx.strokeRect(84 + i * 60, 172, 48, 56); if (UI.code[i]) label(UI.code[i], 108 + i * 60, 201, 40, COL.text, 'center', '900'); }

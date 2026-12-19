@@ -215,16 +215,16 @@ const GFX = {
       m.driver.rotation.z = -sv * 0.2; m.driver.rotation.y = -sv * 0.3 - k.slip * 0.4; if (m.steer) m.steer.rotation.z = sv * 1.7 - k.slip * 1.2; // hands turn the wheel                         // the driver leans and looks into the bend
       for (const q of m.spin3) q.o.rotation[q.axis] = time * q.rate;
       m.mats.tail.color.setRGB(k.braking ? 1 : 0.42, k.braking ? 0.16 : 0.04, k.braking ? 0.2 : 0.06);         // brake lights
-      const fl = boosted ? 1.5 + Math.sin(time * 40 + k.idx) * 0.3 : (racing && k.thr > 0.3 ? 0.34 + Math.sin(time * 50 + k.idx) * 0.08 : 0), fw = boosted ? 1.5 : 0.8;
+      const fl = boosted ? 1.5 + Math.sin(time * 40 + k.idx) * 0.3 : k.ocOn ? 0.95 + Math.sin(time * 60 + k.idx) * 0.15 : (racing && k.thr > 0.3 ? 0.34 + Math.sin(time * 50 + k.idx) * 0.08 : 0), fw = boosted ? 1.5 : k.ocOn ? 1 : 0.8;
       for (const f of m.flames) { f.visible = fl > 0; if (fl > 0) { f.scale.set(fw, fl, fw); f.position.z = f.userData.z - fl * 0.5; } }
-      m.mats.flame.color.setHex(k.burning ? 0x40d0ff : boosted ? 0xffa040 : 0xff6a30);
-      m.shield.visible = k.shieldT > 0; if (m.shield.visible) m.shield.rotation.y = time * 1.6;
-      m.aura.visible = k.hardT > 0; if (m.aura.visible) m.aura.material.color.setHSL((time * 1.4) % 1, 1, 0.62);
+      m.mats.flame.color.setHex(k.burning ? 0x40d0ff : boosted ? 0xffa040 : k.ocOn ? (k.heat > tune.oc_redline ? 0xff2a2a : 0xd8f2ff) : 0xff6a30); // overclocked: a white-hot flame, red past the redline
+      m.shield.visible = k.shieldT > 0 || k.bulT > 0; m.shield.material.color.setHex(k.bulT > 0 ? 0xffb35a : 0x6ba8ff); if (m.shield.visible) m.shield.rotation.y = time * 1.6;
+      m.aura.visible = k.hardT > 0 || k.phaseT > 0; if (k.hardT > 0) m.aura.material.color.setHSL((time * 1.4) % 1, 1, 0.62); else if (k.phaseT > 0) m.aura.material.color.setHex(0x9ff8ff);
       m.glowMat.opacity = 0.26 + (boosted ? 0.4 : 0) + (k.drift ? 0.12 * k.tier : 0);
-      const lv = m.mats.paint.userData.liv; if (lv) { lv.uLivGlow.value = tune.livery_glow + (boosted ? tune.livery_boost_glow : 0) + (k.drift ? 0.25 * k.tier : 0); lv.uLivTime.value = time; } // the livery's lines burn brighter on boost
+      const lv = m.mats.paint.userData.liv; if (lv) { lv.uLivGlow.value = tune.livery_glow + (boosted ? tune.livery_boost_glow : 0) + (k.drift ? 0.25 * k.tier : 0) + (k.ocOn ? 0.6 + k.heat : 0) + (k.hotT > 0 ? 1.5 * (Math.sin(time * 18) > 0 ? 1 : 0) : 0); lv.uLivTime.value = time; } // the livery's lines burn brighter on boost
       if (m.plate) m.plate.material.opacity = 0.62 + 0.18 * Math.sin(time * 9 + k.idx) - (Math.sin(time * 31 + k.idx * 3) > 0.97 ? 0.4 : 0); // the hologram flickers
       if (k.trail) this.trailStep(k, x, y + m.body.position.y, z, h, spd * 30, boosted);
-      m.group.visible = k._vis = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0);
+      m.group.visible = k._vis = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0) && !(k.phaseT > 0 && Math.floor(time * 24 + k.idx) % 3 === 0); // phased: a flickering hologram
       if (k !== R.focus && !R.demo && (x - lerp(R.cam.px, R.cam.x, alpha)) ** 2 + (z - lerp(R.cam.pz, R.cam.z, alpha)) ** 2 < 14) m.group.visible = false; // a rival sitting on the camera would block the view
     }
     if (R.ghost) {
@@ -241,7 +241,7 @@ const GFX = {
       else if (e.type === 'mine') { m.rotation.y = time * 2; m.userData.blink.visible = Math.floor(time * 6) % 2 === 0; }
       else if (e.type === 'slick') m.scale.set(tune.slick_radius, 1, tune.slick_radius);
       else if (e.type === 'lance') { const r = tune.lance_radius * (e.struck ? 1 : 0.4 + 0.6 * clamp(e.t / tune.lance_delay, 0, 1)); m.userData.ring.scale.set(r, r, 1); m.userData.ring.rotation.z = time * 3; m.userData.beam.visible = !!e.struck; m.userData.beam.scale.set(tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1)), 1, tune.lance_radius * 0.45 * (1 - clamp((e.t - tune.lance_delay) / 0.5, 0, 1))); }
-      else if (e.type === 'emp') { const r = tune.emp_radius * clamp(e.t / 0.6, 0.02, 1); m.scale.set(r, r * 0.5, r); }
+      else if (e.type === 'emp') { const r = (e.r || tune.emp_radius) * clamp(e.t / 0.6, 0.02, 1); m.scale.set(r, r * 0.5, r); }
       else if (e.type === 'grapple' && e.target) { const o = e.owner, tg = e.target; m.position.set(o.x, o.y + 0.9, o.z); m.scale.set(1, 1, Math.max(0.1, Math.hypot(tg.x - o.x, tg.y - o.y, tg.z - o.z))); m.lookAt(tg.x, tg.y + 0.9, tg.z); }
       else if (e.type === 'smoke') { m.scale.setScalar(Math.min(1, e.t * 2) * tune.smoke_radius / 7); m.rotation.y = time * 0.15; m.userData.mat.opacity = 0.55 * clamp((tune.smoke_life - e.t) / 1.5, 0, 1); }
       else if (e.type === 'decoy') { m.rotation.set(time * 0.9, time * 1.3, 0); m.position.y = e.y + Math.sin(time * 2.2) * 0.15; }

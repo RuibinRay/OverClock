@@ -123,9 +123,8 @@ function kartMats(paintHex, accentHex) {
 // out a pattern from each point's place in the car's own box: stripes, a split, chevrons, a band, hexes,
 // circuit traces, glitch blocks or two tones, with panel seams, glowing lines, an LED bar at the nose and a
 // tail bar, and the maker's mark and race number projected onto the sides and the hood.
-const MAKERS = ['NEXA', 'KIRO', 'VOLT', 'SYNTH', 'ORBIT', 'HEXA'];
 function kartHash(id) { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h; }
-function kartLivery(id) { const h = kartHash(id), i = KARTS.findIndex(k => k.id === id); return { pattern: h % 8, maker: MAKERS[(h >>> 3) % MAKERS.length], number: String(i + 1).padStart(2, '0') }; }
+function kartLivery(id) { const h = kartHash(id), i = KARTS.findIndex(k => k.id === id); return { pattern: h % 8, maker: (KARTS[i] && KARTS[i].maker) || Object.keys(BRANDS)[(h >>> 3) % 6], number: String(i + 1).padStart(2, '0') }; }
 const _livTex = {};
 function liveryTex(id, accentHex) { // the side mark (top half) and the hood mark (bottom half)
   const key = id + ':' + accentHex; if (_livTex[key]) return _livTex[key];

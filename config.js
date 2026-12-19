@@ -117,6 +117,37 @@ window.CONFIG = {
   replay_tv_spacing: { value: 70, min: 20, max: 300, step: 5 },        // metres between the replay's trackside TV cameras
   photo_range: { value: 120, min: 20, max: 500, step: 5 },             // metres photo mode's camera may fly from the car in focus
 
+  // ---- OVERCLOCK and heat (car phase 3) ----------------------------------------------------
+  oc_speed: { value: 1.1, min: 1, max: 1.5, step: 0.01 },            // top speed while overclocked
+  oc_redline_speed: { value: 1.06, min: 1, max: 1.3, step: 0.01 },   // ... and a little more past the redline
+  oc_redline: { value: 0.75, min: 0.3, max: 0.98, step: 0.01 },      // heat where the redline starts
+  oc_accel: { value: 5, min: 0, max: 20, step: 0.5 },                // m/s^2 of extra pull while overclocked
+  oc_heat: { value: 0.26, min: 0.02, max: 2, step: 0.01 },           // heat per second while overclocked
+  oc_burn_heat: { value: 0.12, min: 0, max: 1, step: 0.01 },         // ... and more while burning the battery too
+  oc_cool: { value: 0.1, min: 0, max: 1, step: 0.01 },               // heat lost per second off the overclock
+  oc_cool_drift: { value: 0.3, min: 0, max: 2, step: 0.01 },         // ... and more while drifting
+  oc_cool_wet: { value: 1.4, min: 1, max: 3, step: 0.05 },           // rain and storms cool faster
+  oc_start_max: { value: 0.9, min: 0.3, max: 1, step: 0.01 },        // too hot to start an overclock above this
+  oc_overheat_time: { value: 2.6, min: 0.5, max: 8, step: 0.1 },     // seconds the engine cooks at full heat
+  oc_overheat_speed: { value: 0.7, min: 0.3, max: 1, step: 0.01 },   // top speed while it cooks
+  oc_overheat_left: { value: 0.45, min: 0, max: 0.9, step: 0.01 },   // heat left once it has cooked
+  oc_ai_max: { value: 0.8, min: 0.3, max: 1.2, step: 0.01 },         // the heat a careful bot stops at
+
+  // ---- Abilities, one per maker (car phase 3) --------------------------------------------
+  ab_charge_time: { value: 15, min: 3, max: 60, step: 0.5 },         // seconds to charge from empty
+  ab_drift_fill: { value: 0.06, min: 0, max: 0.5, step: 0.01 },      // charge per drift tier on release
+  ab_start: { value: 0.3, min: 0, max: 1, step: 0.05 },              // charge at the start of a race
+  ab_ai_delay: { value: 1.2, min: 0, max: 10, step: 0.1 },           // a bot waits this long once charged
+  ab_ai_late: { value: 9, min: 1, max: 40, step: 0.5 },              // ... and uses it anyway after this
+  phase_time: { value: 1.8, min: 0.3, max: 5, step: 0.1 },           // NEXA: seconds as light
+  shock_radius: { value: 13, min: 4, max: 40, step: 0.5 },           // KIRO: m
+  shock_drain: { value: 0.4, min: 0, max: 1, step: 0.05 },           // KIRO: battery taken from each car struck
+  surge_boost: { value: 1.3, min: 0, max: 4, step: 0.1 },            // VOLT: seconds of boost
+  hack_range: { value: 50, min: 10, max: 150, step: 1 },             // SYNTH: m ahead
+  hop_vy: { value: 9.5, min: 3, max: 20, step: 0.5 },                // ORBIT: m/s up
+  bulwark_time: { value: 3.2, min: 0.5, max: 8, step: 0.1 },         // HEXA: seconds
+  bulwark_shove: { value: 1.2, min: 0, max: 4, step: 0.1 },          // HEXA: m a touched car is pushed
+
   // ---- Car livery and lights (car phase 1) ------------------------------------------------
   livery_glow: { value: 0.45, min: 0, max: 3, step: 0.05 },          // how brightly a livery's lines glow
   livery_boost_glow: { value: 1.6, min: 0, max: 5, step: 0.1 },      // ... and how much more on boost
