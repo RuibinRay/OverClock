@@ -117,6 +117,12 @@ window.CONFIG = {
   replay_tv_spacing: { value: 70, min: 20, max: 300, step: 5 },        // metres between the replay's trackside TV cameras
   photo_range: { value: 120, min: 20, max: 500, step: 5 },             // metres photo mode's camera may fly from the car in focus
 
+  // ---- Car livery and lights (car phase 1) ------------------------------------------------
+  livery_glow: { value: 0.45, min: 0, max: 3, step: 0.05 },          // how brightly a livery's lines glow
+  livery_boost_glow: { value: 1.6, min: 0, max: 5, step: 0.1 },      // ... and how much more on boost
+  trail_len: { value: 22, min: 4, max: 60, step: 1 },                // points in each light trail
+  trail_min_speed: { value: 16, min: 0, max: 60, step: 1 },          // m/s before the trails show
+
   // ---- New items and weather --------------------------------------------------------------
   grapple_range: { value: 70, min: 10, max: 200, step: 5 },         // metres ahead a grapple line reaches
   grapple_time: { value: 2.2, min: 0.5, max: 6, step: 0.1 },         // seconds you are reeled in

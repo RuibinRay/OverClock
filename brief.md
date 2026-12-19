@@ -160,6 +160,7 @@ Rivals pressure from the first lap and use items from the first cube row. On Str
 - photo mode and replays · in the slice
 - driving improved from a test drive, with a list of what is left · in the slice
 - new items and weather · in the slice
+- car designs and features, a cyberpunk plan in five phases · phase 1 in the slice: a livery on every car (8 patterns, panel seams, glowing lines), a maker mark and race number, an LED nose bar and tail bar, light trails at speed, a holographic plate; phases 2 to 5 (Blender remodels, abilities and heat, a livery editor, makers and a showroom) to come
 
 ## Keep
 -

@@ -79,6 +79,7 @@ function gfxValues(g) { // the options a saved setting stands for
 }
 function gfxPixelRatio() { return Math.max(0.5, Math.min(devicePixelRatio || 1, GS.cap) * GS.res * (GS.auto ? GS.dyn : 1)); }
 
+const TRAIL_RED = new THREE.Color(1, 0.12, 0.2);
 const GFX = {
   ok: false, renderer: null, world: null, camera: null, composer: null, renderPass: null, bloom: null,
   tw: null, trackIdx: -1, T: null, objs: null, show: null, fig: null, w: 1, h: 1, light: null, figLabels: [],
@@ -161,7 +162,24 @@ const GFX = {
       o.chips = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffc23d, toneMapped: false }), R.chips.length); o.chips.frustumCulled = false; this.world.add(o.chips);
     }
     this.light.color.set(R.focus.def.accent); this.light.intensity = 7;
+    for (const k of R.karts) { // light trails: two ribbons from the tail lights, drawn when the car is quick
+      const N = tune.trail_len, g = new THREE.BufferGeometry(), pos = new Float32Array(2 * N * 2 * 3), col = new Float32Array(2 * N * 2 * 3), idx = [];
+      for (let r = 0; r < 2; r++) for (let i = 0; i < N - 1; i++) { const a = (r * N + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+      const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); mesh.frustumCulled = false; mesh.renderOrder = 3;
+      this.world.add(mesh); o.list.push(mesh); k.trail = { mesh, pts: [[], []], acc: new THREE.Color(k.def.accent) };
+    }
     this.objs = o;
+  },
+  trailStep(k, x, y, z, h, kmh, boosted) { // add the tail lights' new place, drop the oldest, rebuild the ribbons
+    const tr = k.trail, tp = k.mesh.tailPts, N = tune.trail_len, c = Math.cos(h), s = Math.sin(h), on = Math.abs(k.v) > tune.trail_min_speed && !k.fallT;
+    for (let r = 0; r < 2; r++) { const L = tr.pts[r], lx = tp[r][0], ly = tp[r][1], lz = tp[r][2], px = x + c * lx + s * lz, pz = z - s * lx + c * lz, py = y + ly;
+      if (on) { const last = L[0]; if (!last || (last[0] - px) ** 2 + (last[2] - pz) ** 2 > 0.16) { L.unshift([px, py, pz]); if (L.length > N) L.pop(); } else { last[0] = px; last[1] = py; last[2] = pz; } } else if (L.length) L.pop(); }
+    const pos = tr.mesh.geometry.attributes.position, col = tr.mesh.geometry.attributes.color, base = boosted ? tr.acc : TRAIL_RED;
+    for (let r = 0; r < 2; r++) { const L = tr.pts[r];
+      for (let i = 0; i < N; i++) { const a = (r * N + i) * 2, P = L[Math.min(i, L.length - 1)] || [x, y, z], Q = L[Math.min(i + 1, L.length - 1)] || P, dx = P[0] - Q[0], dz = P[2] - Q[2], dl = Math.hypot(dx, dz) || 1, wx = -dz / dl * 0.07, wz = dx / dl * 0.07, f = i < L.length ? Math.pow(1 - i / N, 1.6) : 0;
+        pos.setXYZ(a, P[0] + wx, P[1], P[2] + wz); pos.setXYZ(a + 1, P[0] - wx, P[1], P[2] - wz); col.setXYZ(a, base.r * f, base.g * f, base.b * f); col.setXYZ(a + 1, base.r * f, base.g * f, base.b * f); } }
+    pos.needsUpdate = true; col.needsUpdate = true;
   },
   raceCleared() {
     if (!this.ok || !this.objs) return;
@@ -203,6 +221,9 @@ const GFX = {
       m.shield.visible = k.shieldT > 0; if (m.shield.visible) m.shield.rotation.y = time * 1.6;
       m.aura.visible = k.hardT > 0; if (m.aura.visible) m.aura.material.color.setHSL((time * 1.4) % 1, 1, 0.62);
       m.glowMat.opacity = 0.26 + (boosted ? 0.4 : 0) + (k.drift ? 0.12 * k.tier : 0);
+      const lv = m.mats.paint.userData.liv; if (lv) { lv.uLivGlow.value = tune.livery_glow + (boosted ? tune.livery_boost_glow : 0) + (k.drift ? 0.25 * k.tier : 0); lv.uLivTime.value = time; } // the livery's lines burn brighter on boost
+      if (m.plate) m.plate.material.opacity = 0.62 + 0.18 * Math.sin(time * 9 + k.idx) - (Math.sin(time * 31 + k.idx * 3) > 0.97 ? 0.4 : 0); // the hologram flickers
+      if (k.trail) this.trailStep(k, x, y + m.body.position.y, z, h, spd * 30, boosted);
       m.group.visible = k._vis = !(k.invT > 0 && k.spinT <= 0 && Math.floor(time * 18) % 2 === 0);
       if (k !== R.focus && !R.demo && (x - lerp(R.cam.px, R.cam.x, alpha)) ** 2 + (z - lerp(R.cam.pz, R.cam.z, alpha)) ** 2 < 14) m.group.visible = false; // a rival sitting on the camera would block the view
     }

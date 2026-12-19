@@ -118,6 +118,77 @@ function kartMats(paintHex, accentHex) {
   };
 }
 
+// ---- Livery: drawn by the paint itself, from where each point sits on the car -------------------
+// The cars are built from many parts, so a painted texture cannot run across them. The paint shader works
+// out a pattern from each point's place in the car's own box: stripes, a split, chevrons, a band, hexes,
+// circuit traces, glitch blocks or two tones, with panel seams, glowing lines, an LED bar at the nose and a
+// tail bar, and the maker's mark and race number projected onto the sides and the hood.
+const MAKERS = ['NEXA', 'KIRO', 'VOLT', 'SYNTH', 'ORBIT', 'HEXA'];
+function kartHash(id) { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h; }
+function kartLivery(id) { const h = kartHash(id), i = KARTS.findIndex(k => k.id === id); return { pattern: h % 8, maker: MAKERS[(h >>> 3) % MAKERS.length], number: String(i + 1).padStart(2, '0') }; }
+const _livTex = {};
+function liveryTex(id, accentHex) { // the side mark (top half) and the hood mark (bottom half)
+  const key = id + ':' + accentHex; if (_livTex[key]) return _livTex[key];
+  const L = kartLivery(id), acc = hexCss(accentHex);
+  const t = canvasTex(512, 512, (g) => {
+    g.clearRect(0, 0, 512, 512); g.textBaseline = 'middle';
+    g.fillStyle = '#f4f6fb'; g.beginPath(); g.arc(118, 128, 92, 0, TAU); g.fill(); g.lineWidth = 12; g.strokeStyle = acc; g.stroke(); // the race number in its roundel
+    g.fillStyle = '#0a0b12'; g.textAlign = 'center'; g.font = 'italic 900 112px ' + UI_FONT; g.fillText(L.number, 114, 134);
+    g.textAlign = 'left'; g.fillStyle = acc; g.font = 'italic 900 86px ' + UI_FONT; g.fillText(L.maker, 232, 112); g.fillRect(236, 160, 250, 8);
+    g.fillStyle = '#f4f6fb'; for (let x = 236, q = 0; x < 470; q++) { const w = 2 + ((kartHash(id) >> (q % 16)) & 3) * 2; g.fillRect(x, 182, w, 34); x += w + 4; } // a barcode
+    g.save(); g.translate(256, 384); g.textAlign = 'center'; g.font = 'italic 900 120px ' + UI_FONT; g.lineWidth = 10; g.strokeStyle = acc; g.strokeText(L.maker, 0, -10); g.fillStyle = '#f4f6fb'; g.fillText(L.maker, 0, -10);
+    g.font = '800 30px ' + UI_FONT; g.fillStyle = acc; g.fillText('OVERCLOCK GP  #' + L.number, 0, 78); g.restore();
+  }, { clamp: true });
+  return (_livTex[key] = t);
+}
+function applyLivery(mat, id, accentHex, bb) {
+  const L = kartLivery(id), sz = new THREE.Vector3().subVectors(bb.max, bb.min), w = clamp(sz.z * 0.42, 0.6, 1.6), hw = clamp(sz.x * 0.62, 0.5, 1.3);
+  const u = { uLivAccent: { value: new THREE.Color(accentHex) }, uLivDark: { value: new THREE.Color(0x0c0e16) }, uLivPattern: { value: L.pattern }, uLivGlow: { value: tune.livery_glow }, uLivTime: { value: 0 },
+    uLivMin: { value: bb.min.clone() }, uLivMax: { value: bb.max.clone() }, uLivDecal: { value: liveryTex(id, accentHex) },
+    uLivSide: { value: new THREE.Vector4(bb.min.z + sz.z * 0.42, bb.min.y + sz.y * 0.5, w, w * 0.5) }, uLivHood: { value: new THREE.Vector4((bb.min.x + bb.max.x) / 2, bb.min.z + sz.z * 0.7, hw, hw * 0.5) } };
+  mat.userData.liv = u;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'varying vec3 vLivP;\nvarying vec3 vLivN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLivP = position; vLivN = normal;');
+    sh.fragmentShader = LIVERY_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + LIVERY_BODY).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += livGlow;');
+  };
+  mat.customProgramCacheKey = () => 'livery1';
+}
+const LIVERY_HEAD = `
+uniform vec3 uLivAccent; uniform vec3 uLivDark; uniform float uLivPattern; uniform float uLivGlow; uniform float uLivTime;
+uniform vec3 uLivMin; uniform vec3 uLivMax; uniform sampler2D uLivDecal; uniform vec4 uLivSide; uniform vec4 uLivHood;
+varying vec3 vLivP; varying vec3 vLivN;
+float livHash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+float livLine(float v, float w) { return 1.0 - smoothstep(0.0, w, abs(v)); }
+`;
+const LIVERY_BODY = `
+  vec3 livGlow = vec3(0.0);
+  {
+    vec3 p = vLivP, n = normalize(vLivN), sz = max(uLivMax - uLivMin, vec3(0.01)), q = (p - uLivMin) / sz;
+    float side = smoothstep(0.45, 0.7, abs(n.x)), top = smoothstep(0.5, 0.8, n.y), acc = 0.0, dark = 0.0, glow = 0.0, pat = uLivPattern;
+    float cx = abs(p.x - (uLivMin.x + uLivMax.x) * 0.5);
+    if (pat < 0.5) { acc = top * livLine(cx - sz.x * 0.11, sz.x * 0.045); glow = top * livLine(cx - sz.x * 0.175, 0.014); }
+    else if (pat < 1.5) { float d = q.z * 0.8 + (1.0 - q.y) * 0.5 - 0.5; acc = step(0.0, -d); glow = livLine(d, 0.008); }
+    else if (pat < 2.5) { float ch = fract(q.z * 4.0 + abs(q.y - 0.5) * 2.5); float band = step(0.2, q.y) * step(q.y, 0.8); acc = side * step(0.62, ch) * band; glow = side * livLine(ch - 0.62, 0.02) * band; }
+    else if (pat < 3.5) { float d = abs(q.y - 0.48); acc = side * (1.0 - smoothstep(0.07, 0.085, d)); glow = side * livLine(d - 0.095, 0.008); }
+    else if (pat < 4.5) { vec2 h = (side > 0.5 ? p.zy : p.xz) * 6.0; vec2 r = vec2(1.0, 1.732); vec2 a = mod(h, r) - r * 0.5, b = mod(h - r * 0.5, r) - r * 0.5; vec2 g = dot(a, a) < dot(b, b) ? a : b; float e = max(abs(g.x) * 0.866 + abs(g.y) * 0.5, abs(g.y)); dark = smoothstep(0.4, 0.46, e) * 0.7; glow = smoothstep(0.44, 0.47, e) * 0.35 * step(0.82, livHash(floor(h)));}
+    else if (pat < 5.5) { vec2 c = (side > 0.5 ? p.zy : p.xz) * 5.0; vec2 cell = floor(c), f = fract(c); float hs = livHash(cell); float tr = hs > 0.5 ? livLine(f.y - 0.5, 0.06) : livLine(f.x - 0.5, 0.06); tr *= step(0.35, livHash(cell + 7.0)); glow = tr; acc = tr * 0.4; dark = 0.25; }
+    else if (pat < 6.5) { vec2 c = vec2(floor(p.z * 7.0), floor(p.y * 14.0)); float hs = livHash(c + floor(p.x * 2.0)); acc = step(0.78, hs); dark = step(hs, 0.08); glow = step(0.95, hs) * 0.6; }
+    else { float d = q.y - 0.62; dark = step(0.0, d); glow = livLine(d, 0.012); }
+    dark += side * smoothstep(0.975, 0.99, fract(p.z * 2.1)) * 0.55 + top * smoothstep(0.98, 0.995, fract(p.z * 1.7)) * 0.4; // panel seams
+    vec3 col = diffuseColor.rgb;
+    col = mix(col, uLivAccent, clamp(acc, 0.0, 1.0)); col = mix(col, uLivDark, clamp(dark, 0.0, 1.0));
+    if (side > 0.5) { vec2 uv = vec2((p.z - uLivSide.x) / uLivSide.z + 0.5, (p.y - uLivSide.y) / uLivSide.w + 0.5); if (p.x > 0.0) uv.x = 1.0 - uv.x;
+      if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) { vec4 d = texture2D(uLivDecal, vec2(uv.x, 0.5 + uv.y * 0.5)); col = mix(col, d.rgb, d.a); } }
+    if (top > 0.5) { vec2 uv = vec2((p.x - uLivHood.x) / uLivHood.z + 0.5, (p.z - uLivHood.y) / uLivHood.w + 0.5);
+      if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) { vec4 d = texture2D(uLivDecal, vec2(1.0 - uv.x, uv.y * 0.5)); col = mix(col, d.rgb, d.a * 0.92); } }
+    diffuseColor.rgb = col;
+    float front = smoothstep(0.5, 0.8, n.z) * step(0.88, q.z) * (1.0 - step(0.035, abs(p.y - uLivMin.y - sz.y * 0.36))), rear = smoothstep(0.5, 0.8, -n.z) * step(q.z, 0.12) * (1.0 - step(0.045, abs(p.y - uLivMin.y - sz.y * 0.42)));
+    float pulse = 0.65 + 0.35 * sin(uLivTime * 4.0 - p.z * 3.0);
+    livGlow = uLivAccent * glow * uLivGlow * pulse + vec3(0.9, 0.95, 1.0) * front * 0.95 * step(0.35, fract(q.x * 9.0)) + vec3(1.0, 0.08, 0.14) * rear * 1.1;
+  }
+`;
+
 // A car. opts.look: the driver's helmet. opts.parts: { front, side, rear, top } part ids.
 // Returns its group and the pieces the race animates.
 function makeKart(id, paintHex, accentHex, opts) {
@@ -578,8 +649,16 @@ function makeKart(id, paintHex, accentHex, opts) {
   bakeStatic(body, new Set([...flames, ...spin3.map(q => q.o), driver, steerWheel].filter(Boolean))); // the parts that never move become one mesh per material
   for (const w of wheels) bakeStatic(w.spin, new Set()); // tyre, rim and disc turn together: one mesh per material each wheel
   bakeStatic(driver, new Set([steerWheel].filter(Boolean))); // the driver leans as one
+  // The livery reads each point's place in the car, so every painted part is moved into the car's own frame.
+  for (const o of body.children) if (o.isMesh && o.material === m.paint && !(o.geometry.userData && o.geometry.userData.shared)) { o.updateMatrix(); if (!o.matrix.equals(new THREE.Matrix4())) { o.geometry.applyMatrix4(o.matrix); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); } }
+  const pbb = new THREE.Box3(); body.children.forEach(o => { if (o.isMesh && o.material === m.paint) { o.geometry.computeBoundingBox(); pbb.union(o.geometry.boundingBox); } });
+  if (!pbb.isEmpty()) applyLivery(m.paint, id, accentHex, pbb);
+  const lb = pbb.isEmpty() ? bb : pbb, hgt = lb.max.y - lb.min.y, tailPts = [[lb.max.x * 0.62, lb.min.y + hgt * 0.42, lb.min.z + 0.05], [lb.min.x * 0.62, lb.min.y + hgt * 0.42, lb.min.z + 0.05]]; // where the light trails start
+  const L0 = kartLivery(id), plateTex = canvasTex(128, 32, g => { g.clearRect(0, 0, 128, 32); g.strokeStyle = '#7ff4ff'; g.lineWidth = 2; g.strokeRect(2, 2, 124, 28); g.fillStyle = '#9ff8ff'; g.font = '800 20px ' + UI_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OC-' + L0.number + '-' + L0.maker.slice(0, 2), 64, 17); }, { clamp: true });
+  const plate = add(new THREE.PlaneGeometry(0.62, 0.155), new THREE.MeshBasicMaterial({ map: plateTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), (lb.min.x + lb.max.x) / 2, lb.min.y + hgt * 0.3, lb.min.z - 0.05, 0, Math.PI, 0); // a holographic plate
+  plate.userData.tex = plateTex;
   return {
-    group, tilt, body, driver, steer: steerWheel, wheels, spin3, flames, hover, exhaust, mats: m, glowMat, shield, aura, beam, rearZ: rz,
+    group, tilt, body, driver, steer: steerWheel, wheels, spin3, flames, hover, exhaust, mats: m, glowMat, shield, aura, beam, rearZ: rz, tailPts, plate,
     dispose() { group.traverse(o => { if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(q => q.dispose && q.dispose()); }); },
   };
 }
